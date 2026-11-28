@@ -14,6 +14,7 @@ REQUIREMENTS = {
     "crypto": "binance.txt",
     "fx": "fx.txt",
     "tefas": "tefas.txt",
+    "portfolio-snapshots": "portfolio-snapshots.txt",
 }
 
 
