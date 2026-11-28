@@ -48,7 +48,7 @@ def _provider_sql(conn: psycopg.Connection[Any], rows: Sequence[Sequence[Any]]) 
     statements = []
     for chunk in _chunks(rows):
         statements.append(
-            f"""INSERT INTO public.data_providers (
+            f"""INSERT INTO jobs.data_providers (
     code, name, provider_type, official_source, base_url, is_active
 ) VALUES
 {_values_block(conn, chunk)}
@@ -130,7 +130,7 @@ def export_seed(output_path: Path) -> tuple[int, int, int]:
         provider_rows = conn.execute(
             """
             SELECT code, name, provider_type, official_source, base_url, is_active
-            FROM public.data_providers
+            FROM jobs.data_providers
             ORDER BY code
             """
         ).fetchall()

@@ -56,7 +56,7 @@ class JobTrackingRepository:
         """Fetch data_providers mapping code -> UUID. Fails closed on database errors."""
         try:
             with conn.cursor() as cur:
-                cur.execute("SELECT code, id FROM public.data_providers WHERE is_active = true;")
+                cur.execute("SELECT code, id FROM jobs.data_providers WHERE is_active = true;")
                 rows = cur.fetchall()
                 if not rows or not isinstance(rows, (list, tuple)):
                     raise JobTrackingStartError("data_providers table is empty or inaccessible")
@@ -98,7 +98,7 @@ class JobTrackingRepository:
                 raise JobTrackingStartError(f"Provider code '{spec.provider_code}' not found in data_providers")
 
         query = """
-            INSERT INTO public.refresh_runs (
+            INSERT INTO jobs.refresh_runs (
                 job_name, operation_type, scope, provider_id,
                 started_at, trigger_type, execution_platform, status,
                 github_run_id, github_run_attempt,
@@ -175,7 +175,7 @@ class JobTrackingRepository:
         final_cnt = outcome.final_event_count if outcome.final_event_count is not None else 0
 
         query = """
-            UPDATE public.refresh_runs
+            UPDATE jobs.refresh_runs
             SET
                 status = %s,
                 sync_action = %s,
@@ -236,7 +236,7 @@ class JobTrackingRepository:
         prov_map = cls.get_provider_id_map(conn)
 
         query = """
-            INSERT INTO public.provider_run_results (
+            INSERT INTO jobs.provider_run_results (
                 refresh_run_id, provider_id, scope, status,
                 structure_validated, observed_count, candidate_count,
                 fresh_event_count, carried_forward_count, malformed_count,
@@ -309,7 +309,7 @@ class JobTrackingRepository:
         """Update notification status and notification timestamp/error for a finalized run."""
         clean_err = sanitize_tracking_error(error)
         query = """
-            UPDATE public.refresh_runs
+            UPDATE jobs.refresh_runs
             SET
                 notification_status = %s,
                 notification_error = %s,
@@ -339,7 +339,7 @@ class JobTrackingRepository:
                     fresh_event_count, final_event_count, warnings, metrics, error,
                     notification_status, notification_error, notified_at,
                     github_run_id, github_run_attempt, created_at, updated_at
-                FROM public.refresh_runs
+                FROM jobs.refresh_runs
                 WHERE id = %s;
                 """,
                 (run_id,),

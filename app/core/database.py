@@ -15,9 +15,9 @@ logger = logging.getLogger(__name__)
 EXPECTED_TABLES: Tuple[str, ...] = (
     "instruments",
     "kap_member_mappings",
-    "data_providers",
-    "refresh_runs",
-    "provider_run_results",
+    "jobs.data_providers",
+    "jobs.refresh_runs",
+    "jobs.provider_run_results",
     "earnings_events",
     "economic_events",
 )
@@ -43,7 +43,7 @@ SAFE_ERROR_MESSAGES: dict[DatabaseErrorCode, str] = {
     "ssl_error": "Secure database connection could not be established.",
     "connection_failed": "Could not connect to the database.",
     "query_failed": "Database connection succeeded, but the schema query failed.",
-    "missing_tables": "Missing required tables in public schema.",
+    "missing_tables": "Missing required tables in public or jobs schema.",
 }
 
 
@@ -252,7 +252,7 @@ def check_database_health(
 
     Verifies:
     1. PostgreSQL connectivity (SELECT 1).
-    2. Existence of all expected tables in the 'public' schema.
+    2. Existence of all expected tables in the 'public' and 'jobs' schemas.
     """
     expected_tuple = tuple(expected_tables)
     total_expected = len(expected_tuple)
@@ -279,7 +279,7 @@ def check_database_health(
 
             # 2. Schema check (Read-only)
             try:
-                public_tables = DatabaseHealthRepository.list_public_tables(conn)
+                available_tables = DatabaseHealthRepository.list_expected_tables(conn)
             except AssertionError:
                 raise
             except Exception:
@@ -295,8 +295,8 @@ def check_database_health(
                     error=SAFE_ERROR_MESSAGES["query_failed"],
                 )
 
-            found = tuple(t for t in expected_tuple if t in public_tables)
-            missing = tuple(t for t in expected_tuple if t not in public_tables)
+            found = tuple(t for t in expected_tuple if (t if "." in t else f"public.{t}") in available_tables)
+            missing = tuple(t for t in expected_tuple if (t if "." in t else f"public.{t}") not in available_tables)
             found_count = len(found)
 
             if missing:
@@ -309,7 +309,7 @@ def check_database_health(
                     found_tables=found,
                     missing_tables=missing,
                     error_code="missing_tables",
-                    error=f"Missing required tables in public schema: {missing_str}",
+                    error=f"Missing required tables in public or jobs schema: {missing_str}",
                 )
 
             return DatabaseHealthResult(

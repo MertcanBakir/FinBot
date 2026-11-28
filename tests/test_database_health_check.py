@@ -18,9 +18,9 @@ def test_expected_tables_contains_all_7_tables():
     expected = {
         "instruments",
         "kap_member_mappings",
-        "data_providers",
-        "refresh_runs",
-        "provider_run_results",
+        "jobs.data_providers",
+        "jobs.refresh_runs",
+        "jobs.provider_run_results",
         "earnings_events",
         "economic_events",
     }
@@ -31,7 +31,7 @@ def test_check_database_health_all_tables_found(monkeypatch):
     """Verify successful health check when all 7 tables are present."""
     mock_cursor = MagicMock()
     mock_cursor.fetchone.return_value = (1,)
-    mock_cursor.fetchall.return_value = [(table_name,) for table_name in EXPECTED_TABLES] + [("extra_table",)]
+    mock_cursor.fetchall.return_value = [tuple(table_name.split(".", 1)) if "." in table_name else ("public", table_name) for table_name in EXPECTED_TABLES] + [("public", "extra_table")]
 
     executed_queries = []
 
@@ -71,7 +71,7 @@ def test_check_database_health_missing_tables(monkeypatch):
     mock_cursor = MagicMock()
     mock_cursor.fetchone.return_value = (1,)
     partial_tables = [t for t in EXPECTED_TABLES if t != "economic_events"]
-    mock_cursor.fetchall.return_value = [(t,) for t in partial_tables]
+    mock_cursor.fetchall.return_value = [tuple(t.split(".", 1)) if "." in t else ("public", t) for t in partial_tables]
 
     mock_conn = MagicMock()
     mock_conn.closed = False
@@ -88,7 +88,7 @@ def test_check_database_health_missing_tables(monkeypatch):
     assert result.found_table_count == 6
     assert result.missing_tables == ("economic_events",)
     assert result.error_code == "missing_tables"
-    assert "Missing required tables in public schema: economic_events" in result.error
+    assert "Missing required tables in public or jobs schema: economic_events" in result.error
 
 
 def test_check_database_health_select_1_failure(monkeypatch):
@@ -270,7 +270,7 @@ def test_cli_job_missing_tables_output(monkeypatch, capsys):
         found_tables=tuple(t for t in EXPECTED_TABLES if t != "economic_events"),
         missing_tables=("economic_events",),
         error_code="missing_tables",
-        error="Missing required tables in public schema: economic_events",
+        error="Missing required tables in public or jobs schema: economic_events",
     )
     monkeypatch.setattr("app.jobs.database_health_check.check_database_health", lambda: missing_result)
 
@@ -282,7 +282,7 @@ def test_cli_job_missing_tables_output(monkeypatch, capsys):
     assert "Required tables: 6/7 found" in captured
     assert "Missing tables: economic_events" in captured
     assert "Error code: missing_tables" in captured
-    assert "Error: Missing required tables in public schema: economic_events" in captured
+    assert "Error: Missing required tables in public or jobs schema: economic_events" in captured
     assert "Schema validation: FAILED" in captured
 
 
