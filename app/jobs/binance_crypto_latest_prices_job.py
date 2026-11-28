@@ -11,10 +11,6 @@ from app.models.job_tracking import JobRunContext, JobRunSpecification
 from app.providers.crypto.binance_price_provider import (
     BinancePriceProvider,
 )
-from app.services.crypto_prices_service import (
-    CryptoPricesService,
-)
-from app.services.email_service import EmailService
 from app.services.job_tracking.adapters.crypto_adapter import (
     BinanceCryptoPricesResultAdapter,
 )
@@ -23,6 +19,10 @@ from app.services.job_tracking.notification.renderer import (
     BinanceCryptoPricesEmailRenderer,
 )
 from app.services.job_tracking.runner import TrackedJobRunner
+from app.services.notifications.email_service import EmailService
+from app.services.prices.crypto_prices_service import (
+    CryptoPricesService,
+)
 from app.use_cases.prices.crypto_price import (
     execute_crypto_price_refresh as _execute_crypto_prices_job,
 )

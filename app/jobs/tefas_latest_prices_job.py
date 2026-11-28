@@ -9,7 +9,6 @@ from app.models.tefas_prices import (
     TefasPricesJobResult,
 )
 from app.providers.tefas.tefas_price_provider import TefasPriceProvider
-from app.services.email_service import EmailService
 from app.services.job_tracking.adapters.tefas_adapter import (
     TefasPricesResultAdapter,
 )
@@ -18,7 +17,8 @@ from app.services.job_tracking.notification.renderer import (
     TefasPricesEmailRenderer,
 )
 from app.services.job_tracking.runner import TrackedJobRunner
-from app.services.tefas_prices_service import TefasPricesService
+from app.services.notifications.email_service import EmailService
+from app.services.prices.tefas_prices_service import TefasPricesService
 from app.use_cases.prices.tefas_price import (
     execute_tefas_price_refresh as _execute_tefas_prices_job,
 )

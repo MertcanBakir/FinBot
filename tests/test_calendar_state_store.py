@@ -7,14 +7,14 @@ from app.models.earnings import (
     Nasdaq100EarningsCalendar,
     NasdaqEarningsEvent,
 )
-from app.services.calendar_state_store import SupabaseCalendarStateStore
+from app.services.earnings.calendar_state_store import SupabaseCalendarStateStore
 
 
 @pytest.fixture
 def temp_cache(monkeypatch):
     store = SupabaseCalendarStateStore()
-    monkeypatch.setattr("app.services.calendar_state_store.database_calendar_reader.load_bist", lambda: None)
-    monkeypatch.setattr("app.services.calendar_state_store.database_calendar_reader.load_nasdaq", lambda: None)
+    monkeypatch.setattr("app.services.earnings.calendar_state_store.database_calendar_reader.load_bist", lambda: None)
+    monkeypatch.setattr("app.services.earnings.calendar_state_store.database_calendar_reader.load_nasdaq", lambda: None)
     return store
 
 

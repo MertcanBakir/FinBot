@@ -9,37 +9,37 @@ from app.models.fx_prices import FxPriceJobResult
 from app.models.nasdaq_prices import NasdaqPricesJobResult
 from app.models.portfolio_snapshots import PortfolioSnapshotJobResult
 from app.models.tefas_prices import TefasPricesJobResult
-from app.services.bist_prices_report import (
-    format_bist_prices_email_html,
-    format_bist_prices_email_text,
-    format_bist_prices_subject,
-)
-from app.services.crypto_prices_report import (
-    format_crypto_prices_email_html,
-    format_crypto_prices_email_text,
-    format_crypto_prices_subject,
-)
-from app.services.earnings_refresh_report import (
+from app.services.earnings.earnings_refresh_report import (
     format_earnings_refresh_email_html,
     format_earnings_refresh_email_text,
     format_earnings_refresh_subject,
 )
-from app.services.economic_calendar_refresh_report import (
+from app.services.economic_calendar.economic_calendar_refresh_report import (
     format_economic_calendar_refresh_email_html,
     format_economic_calendar_refresh_email_text,
     format_economic_calendar_refresh_subject,
 )
-from app.services.nasdaq_prices_report import (
-    format_nasdaq_prices_email_html,
-    format_nasdaq_prices_email_text,
-    format_nasdaq_prices_subject,
-)
-from app.services.portfolio_snapshots_report import (
+from app.services.portfolio.portfolio_snapshots_report import (
     format_portfolio_snapshots_email_html,
     format_portfolio_snapshots_email_text,
     format_portfolio_snapshots_subject,
 )
-from app.services.tefas_prices_report import (
+from app.services.prices.bist_prices_report import (
+    format_bist_prices_email_html,
+    format_bist_prices_email_text,
+    format_bist_prices_subject,
+)
+from app.services.prices.crypto_prices_report import (
+    format_crypto_prices_email_html,
+    format_crypto_prices_email_text,
+    format_crypto_prices_subject,
+)
+from app.services.prices.nasdaq_prices_report import (
+    format_nasdaq_prices_email_html,
+    format_nasdaq_prices_email_text,
+    format_nasdaq_prices_subject,
+)
+from app.services.prices.tefas_prices_report import (
     format_tefas_prices_email_html,
     format_tefas_prices_email_text,
     format_tefas_prices_subject,

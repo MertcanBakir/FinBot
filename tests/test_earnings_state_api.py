@@ -964,8 +964,8 @@ def test_endpoints_never_call_live_providers(mock_now):
     bist_cal = make_bist_cache()
     nasdaq_cal = make_nasdaq_cache()
 
-    with patch("app.services.bist100_earnings.Bist100EarningsService.get_week_events", side_effect=RuntimeError("Live call!")) as mock_bist_svc, \
-         patch("app.services.nasdaq100_earnings.Nasdaq100EarningsService.get_week_events", side_effect=RuntimeError("Live call!")) as mock_nasdaq_svc, \
+    with patch("app.services.earnings.bist100_earnings.Bist100EarningsService.get_week_events", side_effect=RuntimeError("Live call!")) as mock_bist_svc, \
+         patch("app.services.earnings.nasdaq100_earnings.Nasdaq100EarningsService.get_week_events", side_effect=RuntimeError("Live call!")) as mock_nasdaq_svc, \
          patch("app.providers.earnings.kap_provider.KapEarningsProvider.get_earnings_result", side_effect=RuntimeError("Live call!")) as mock_kap, \
          patch("app.providers.earnings.official_ir.registry.OfficialIrRegistry.fetch_all", side_effect=RuntimeError("Live call!")) as mock_ir, \
          patch("app.providers.earnings.yahoo_provider.YahooEarningsProvider.get_earnings_events", side_effect=RuntimeError("Live call!")) as mock_yahoo, \

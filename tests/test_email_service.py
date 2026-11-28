@@ -1,6 +1,6 @@
 from unittest.mock import MagicMock, patch
 
-from app.services.email_service import EmailService
+from app.services.notifications.email_service import EmailService
 
 
 def test_send_email_multipart_alternative_when_html_provided(monkeypatch):

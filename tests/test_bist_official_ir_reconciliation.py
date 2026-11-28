@@ -7,11 +7,11 @@ from app.models.earnings import (
     OfficialIrIssue,
     OfficialIrProviderResult,
 )
-from app.services.bist_reconciliation import (
+from app.services.earnings.bist_reconciliation import (
     reconcile_kap_and_official_ir,
     scope_official_ir_results,
 )
-from app.services.calendar_state_store import merge_bist_partial_calendar
+from app.services.earnings.calendar_state_store import merge_bist_partial_calendar
 
 
 def test_reconciliation_ir_fills_missing_kap_period():

@@ -3,7 +3,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from app.services.prepared_refresh_sync import sync_prepared_refresh
+from app.services.calendar_sync.prepared_refresh_sync import sync_prepared_refresh
 
 
 @pytest.mark.asyncio

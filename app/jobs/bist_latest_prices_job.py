@@ -14,10 +14,6 @@ from app.providers.bist.yahoo_bist_provider import (
     YahooBistPriceFetchError,
     YahooBistPriceProvider,
 )
-from app.services.bist_prices_service import (
-    BistPricesService,
-)
-from app.services.email_service import EmailService
 from app.services.job_tracking.adapters.bist_adapter import (
     BistPricesResultAdapter,
 )
@@ -26,6 +22,10 @@ from app.services.job_tracking.notification.renderer import (
     BistPricesEmailRenderer,
 )
 from app.services.job_tracking.runner import TrackedJobRunner
+from app.services.notifications.email_service import EmailService
+from app.services.prices.bist_prices_service import (
+    BistPricesService,
+)
 from app.use_cases.prices.bist_price import (
     execute_bist_price_refresh as _execute_bist_prices_job,
 )

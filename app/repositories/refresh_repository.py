@@ -1,48 +1,12 @@
-import json
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Dict, List, Optional, Set, Tuple
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from psycopg import Connection
 
 from app.models.market import EconomicEvent
-
-
-@dataclass(frozen=True)
-class RefreshRunData:
-    job_name: str
-    started_at: datetime
-    status: str
-    fresh_event_count: int
-    final_event_count: int
-    finished_at: Optional[datetime] = None
-    coverage_start: Optional[date] = None
-    coverage_end: Optional[date] = None
-    trigger_type: str = "scheduled"
-    target_year: Optional[int] = None
-    sync_action: Optional[str] = None
-    warnings: List[str] = None
-    metrics: Dict[str, Any] = None
-    error: Optional[str] = None
-    github_run_id: Optional[str] = None
-
-
-@dataclass(frozen=True)
-class ProviderRunResultData:
-    provider_id: UUID
-    scope: str
-    status: str
-    structure_validated: Optional[bool] = None
-    observed_count: int = 0
-    candidate_count: int = 0
-    fresh_event_count: int = 0
-    carried_forward_count: int = 0
-    malformed_count: int = 0
-    retry_count: int = 0
-    warnings: List[str] = None
-    error: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -89,6 +53,62 @@ class RefreshRepository:
     """Repository for transactional logging and synchronization of daily refresh runs."""
 
     @staticmethod
+    def get_latest_refresh_state(conn: Connection, job_name: str):
+        query = """
+            SELECT
+              COALESCE(finished_at, started_at),
+              coverage_start,
+              coverage_end,
+              status
+            FROM refresh_runs
+            WHERE job_name = %s
+              AND coverage_start IS NOT NULL
+              AND coverage_end IS NOT NULL
+              AND status IN ('success', 'partial')
+            ORDER BY COALESCE(finished_at, started_at) DESC
+            LIMIT 1;
+        """
+        with conn.cursor() as cur:
+            cur.execute(query, (job_name,))
+            return cur.fetchone()
+
+    @staticmethod
+    def get_bist_earnings_rows(conn: Connection, coverage_start: date, coverage_end: date):
+        query = """
+            SELECT
+              i.symbol, i.company_name, ee.fiscal_year, ee.fiscal_period,
+              ee.earnings_date, ee.period_start, ee.period_end,
+              ee.publish_date, ee.date_type, p.code, ee.source_provider,
+              ee.source_type, ee.source_event_id, ee.disclosure_index,
+              ee.source_url
+            FROM earnings_events ee
+            JOIN instruments i ON i.id = ee.instrument_id
+            LEFT JOIN data_providers p ON p.id = ee.provider_id
+            WHERE ee.market = 'BIST100'
+              AND ee.is_active = true
+              AND ee.earnings_date BETWEEN %s AND %s
+            ORDER BY ee.earnings_date, i.symbol;
+        """
+        with conn.cursor() as cur:
+            cur.execute(query, (coverage_start, coverage_end))
+            return cur.fetchall()
+
+    @staticmethod
+    def get_nasdaq_earnings_rows(conn: Connection, coverage_start: date, coverage_end: date):
+        query = """
+            SELECT i.symbol, i.company_name, ee.earnings_date, ee.session
+            FROM earnings_events ee
+            JOIN instruments i ON i.id = ee.instrument_id
+            WHERE ee.market = 'NASDAQ100'
+              AND ee.is_active = true
+              AND ee.earnings_date BETWEEN %s AND %s
+            ORDER BY ee.earnings_date, i.symbol;
+        """
+        with conn.cursor() as cur:
+            cur.execute(query, (coverage_start, coverage_end))
+            return cur.fetchall()
+
+    @staticmethod
     def get_provider_id_map(conn: Connection) -> Dict[str, UUID]:
         """Fetch all data providers mapping code -> UUID."""
         with conn.cursor() as cur:
@@ -103,106 +123,6 @@ class RefreshRepository:
             cur.execute("SELECT market, symbol, id FROM instruments;")
             rows = cur.fetchall()
             return {(row[0], row[1]): UUID(str(row[2])) for row in rows}
-
-    @staticmethod
-    def insert_refresh_run(
-        conn: Connection,
-        run_data: RefreshRunData,
-    ) -> UUID:
-        """Insert a new refresh_runs record and return its generated UUID."""
-        query = """
-            INSERT INTO refresh_runs (
-              job_name, trigger_type, target_year, started_at, finished_at,
-              coverage_start, coverage_end, status, sync_action,
-              fresh_event_count, final_event_count, warnings, metrics, error, github_run_id
-            )
-            VALUES (
-              %s, %s, %s, %s, %s,
-              %s, %s, %s, %s,
-              %s, %s, %s, %s, %s, %s
-            )
-            RETURNING id;
-        """
-        warnings_json = json.dumps(run_data.warnings or [], ensure_ascii=False)
-        metrics_json = json.dumps(run_data.metrics or {}, ensure_ascii=False)
-
-        params = (
-            run_data.job_name,
-            run_data.trigger_type,
-            run_data.target_year,
-            run_data.started_at,
-            run_data.finished_at,
-            run_data.coverage_start,
-            run_data.coverage_end,
-            run_data.status,
-            run_data.sync_action,
-            run_data.fresh_event_count,
-            run_data.final_event_count,
-            warnings_json,
-            metrics_json,
-            run_data.error,
-            run_data.github_run_id,
-        )
-        with conn.cursor() as cur:
-            cur.execute(query, params)
-            row = cur.fetchone()
-            return UUID(str(row[0]))
-
-    @staticmethod
-    def insert_provider_run_results(
-        conn: Connection,
-        refresh_run_id: UUID,
-        results: List[ProviderRunResultData],
-    ) -> int:
-        """Insert provider_run_results batch linked to a refresh_run."""
-        if not results:
-            return 0
-
-        query = """
-            INSERT INTO provider_run_results (
-              refresh_run_id, provider_id, scope, status, structure_validated,
-              observed_count, candidate_count, fresh_event_count, carried_forward_count,
-              malformed_count, retry_count, warnings, error
-            )
-            VALUES (
-              %s, %s, %s, %s, %s,
-              %s, %s, %s, %s,
-              %s, %s, %s, %s
-            )
-            ON CONFLICT (refresh_run_id, provider_id, scope) DO UPDATE
-            SET
-              status = EXCLUDED.status,
-              structure_validated = EXCLUDED.structure_validated,
-              observed_count = EXCLUDED.observed_count,
-              candidate_count = EXCLUDED.candidate_count,
-              fresh_event_count = EXCLUDED.fresh_event_count,
-              carried_forward_count = EXCLUDED.carried_forward_count,
-              malformed_count = EXCLUDED.malformed_count,
-              retry_count = EXCLUDED.retry_count,
-              warnings = EXCLUDED.warnings,
-              error = EXCLUDED.error;
-        """
-        params = [
-            (
-                refresh_run_id,
-                res.provider_id,
-                res.scope,
-                res.status,
-                res.structure_validated,
-                res.observed_count,
-                res.candidate_count,
-                res.fresh_event_count,
-                res.carried_forward_count,
-                res.malformed_count,
-                res.retry_count,
-                json.dumps(res.warnings or [], ensure_ascii=False),
-                res.error,
-            )
-            for res in results
-        ]
-        with conn.cursor() as cur:
-            cur.executemany(query, params)
-            return cur.rowcount if cur.rowcount != -1 else len(results)
 
     @staticmethod
     def upsert_earnings_events(

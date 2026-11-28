@@ -15,7 +15,7 @@ from app.models.earnings import (
     NasdaqEarningsApiResponse,
     NasdaqEarningsEvent,
 )
-from app.services.calendar_state_store import calendar_state_store
+from app.services.earnings.calendar_state_store import calendar_state_store
 
 router = APIRouter(prefix="/api/earnings", tags=["earnings"])
 

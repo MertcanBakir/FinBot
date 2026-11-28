@@ -10,8 +10,10 @@ from app.models.job_tracking import (
     TerminalJobStatus,
 )
 from app.repositories.job_tracking_repository import sanitize_tracking_error
+from app.services.calendar_sync.provider_code_resolver import (
+    resolve_economic_provider_code,
+)
 from app.services.job_tracking.adapters.base import JobResultAdapter
-from app.services.provider_code_resolver import resolve_economic_provider_code
 
 
 def _parse_dt(dt_str: Optional[str]) -> Optional[datetime]:

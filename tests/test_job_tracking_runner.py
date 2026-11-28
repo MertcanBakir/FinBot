@@ -1635,3 +1635,13 @@ def test_psycopg_uncommitted_connection_close_rolls_back_demonstration():
     # When connection closes without transaction commit, the record is discarded
     assert run_id not in store.committed_runs
     assert len(store.committed_runs) == 0
+
+
+def test_build_job_run_context_execution_platform(monkeypatch):
+    from app.services.job_tracking.runner import build_job_run_context
+
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    monkeypatch.delenv("GITHUB_RUN_ID", raising=False)
+    assert build_job_run_context().execution_platform == "local"
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    assert build_job_run_context().execution_platform == "github_actions"

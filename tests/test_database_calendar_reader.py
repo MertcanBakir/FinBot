@@ -22,17 +22,17 @@ from app.models.economic_calendar import RollingEconomicCalendar
 from app.models.economic_calendar_refresh import EconomicCalendarRefreshJobResult
 from app.models.market import EconomicEvent
 from app.repositories.refresh_repository import RefreshRepository
-from app.services.calendar_state_store import SupabaseCalendarStateStore
-from app.services.database_calendar_reader import DatabaseCalendarReader
-from app.services.earnings_refresh_report import (
+from app.services.calendar_sync.database_calendar_reader import DatabaseCalendarReader
+from app.services.earnings.calendar_state_store import SupabaseCalendarStateStore
+from app.services.earnings.earnings_refresh_report import (
     compare_bist_calendars,
     compare_nasdaq_calendars,
     format_earnings_refresh_subject,
 )
-from app.services.economic_calendar_refresh_report import (
+from app.services.economic_calendar.economic_calendar_refresh_report import (
     format_economic_calendar_refresh_subject,
 )
-from app.services.economic_calendar_state_store import (
+from app.services.economic_calendar.economic_calendar_state_store import (
     SupabaseEconomicCalendarStateStore,
 )
 
@@ -79,8 +79,8 @@ def test_canonical_job_names_contract():
         _cursor_context(one=state, query_tracker=queries),
     ]
 
-    with patch("app.services.database_calendar_reader.settings.SUPABASE_DATABASE_URL", "configured"), \
-         patch("app.services.database_calendar_reader.get_db_connection", return_value=nullcontext(conn)), \
+    with patch("app.services.calendar_sync.database_calendar_reader.settings.SUPABASE_DATABASE_URL", "configured"), \
+         patch("app.services.calendar_sync.database_calendar_reader.get_db_connection", return_value=nullcontext(conn)), \
          patch.object(RefreshRepository, "get_weekly_economic_events", return_value=[]):
         reader = DatabaseCalendarReader()
         reader.load_bist()
@@ -126,8 +126,8 @@ def test_database_reader_reconstructs_bist_calendar():
         _cursor_context(all_rows=[event]),
     ]
 
-    with patch("app.services.database_calendar_reader.settings.SUPABASE_DATABASE_URL", "configured"), \
-         patch("app.services.database_calendar_reader.get_db_connection", return_value=nullcontext(conn)):
+    with patch("app.services.calendar_sync.database_calendar_reader.settings.SUPABASE_DATABASE_URL", "configured"), \
+         patch("app.services.calendar_sync.database_calendar_reader.get_db_connection", return_value=nullcontext(conn)):
         calendar = DatabaseCalendarReader().load_bist()
 
     assert calendar is not None
@@ -152,8 +152,8 @@ def test_database_reader_reconstructs_nasdaq_calendar():
         _cursor_context(all_rows=[event]),
     ]
 
-    with patch("app.services.database_calendar_reader.settings.SUPABASE_DATABASE_URL", "configured"), \
-         patch("app.services.database_calendar_reader.get_db_connection", return_value=nullcontext(conn)):
+    with patch("app.services.calendar_sync.database_calendar_reader.settings.SUPABASE_DATABASE_URL", "configured"), \
+         patch("app.services.calendar_sync.database_calendar_reader.get_db_connection", return_value=nullcontext(conn)):
         calendar = DatabaseCalendarReader().load_nasdaq()
 
     assert calendar is not None
@@ -188,8 +188,8 @@ def test_database_reader_reconstructs_economic_calendar():
         )
     ]
 
-    with patch("app.services.database_calendar_reader.settings.SUPABASE_DATABASE_URL", "configured"), \
-         patch("app.services.database_calendar_reader.get_db_connection", return_value=nullcontext(conn)), \
+    with patch("app.services.calendar_sync.database_calendar_reader.settings.SUPABASE_DATABASE_URL", "configured"), \
+         patch("app.services.calendar_sync.database_calendar_reader.get_db_connection", return_value=nullcontext(conn)), \
          patch.object(RefreshRepository, "get_weekly_economic_events", return_value=events):
         calendar = DatabaseCalendarReader().load_economic()
 
@@ -200,7 +200,7 @@ def test_database_reader_reconstructs_economic_calendar():
 
 
 def test_database_reader_does_not_fall_back_without_supabase_config():
-    with patch("app.services.database_calendar_reader.settings.SUPABASE_DATABASE_URL", ""):
+    with patch("app.services.calendar_sync.database_calendar_reader.settings.SUPABASE_DATABASE_URL", ""):
         reader = DatabaseCalendarReader()
         assert reader.load_bist() is None
         assert reader.load_nasdaq() is None
@@ -402,8 +402,8 @@ def test_new_process_state_store_restores_from_database():
         _cursor_context(one=state_econ, query_tracker=queries),
     ]
 
-    with patch("app.services.database_calendar_reader.settings.SUPABASE_DATABASE_URL", "configured"), \
-         patch("app.services.database_calendar_reader.get_db_connection", return_value=nullcontext(conn)), \
+    with patch("app.services.calendar_sync.database_calendar_reader.settings.SUPABASE_DATABASE_URL", "configured"), \
+         patch("app.services.calendar_sync.database_calendar_reader.get_db_connection", return_value=nullcontext(conn)), \
          patch.object(RefreshRepository, "get_weekly_economic_events", return_value=[event_econ]):
 
         # 1. Fresh earnings state store (new process with zero in-memory cache)

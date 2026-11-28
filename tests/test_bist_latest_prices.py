@@ -25,7 +25,7 @@ from app.providers.bist.yahoo_bist_provider import (
     YahooBistPriceProvider,
 )
 from app.repositories.bist_latest_prices_repository import BistLatestPricesRepository
-from app.services.bist_prices_service import (
+from app.services.prices.bist_prices_service import (
     BistPricesService,
     compute_bist_catalog_fingerprint,
     extract_ticker_dataframe,

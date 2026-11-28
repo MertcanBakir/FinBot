@@ -10,7 +10,7 @@ from app.models.crypto_prices import (
     CryptoPriceSyncItem,
     CryptoStaleReason,
 )
-from app.services.crypto_prices_service import plan_crypto_price_upserts
+from app.services.prices.crypto_prices_service import plan_crypto_price_upserts
 
 
 class CryptoLatestPricesRepository:

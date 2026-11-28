@@ -25,23 +25,25 @@ from app.models.job_tracking import (
     JobRunSpecification,
 )
 from app.models.market import EconomicEvent
-from app.services.database_refresh_sync import sync_economic_refresh_to_database
-from app.services.economic_calendar import (
+from app.services.calendar_sync.database_refresh_sync import (
+    sync_economic_refresh_to_database,
+)
+from app.services.calendar_sync.prepared_refresh_sync import sync_prepared_refresh
+from app.services.economic_calendar.economic_calendar import (
     EconomicCalendarService,
     economic_calendar_service,
 )
-from app.services.economic_calendar_state_store import (
+from app.services.economic_calendar.economic_calendar_state_store import (
     EconomicCalendarStateStore,
     economic_calendar_state_store,
     merge_partial_economic_calendar,
 )
-from app.services.economic_event_identity import (
+from app.services.economic_calendar.economic_event_identity import (
     canonical_istanbul_iso,
     economic_occurrence_key,
     economic_provider_key,
     economic_stable_identity,
 )
-from app.services.email_service import EmailService
 from app.services.job_tracking.adapters.economic_calendar_adapter import (
     EconomicCalendarRefreshResultAdapter,
 )
@@ -50,7 +52,7 @@ from app.services.job_tracking.notification.renderer import (
     EconomicCalendarEmailRenderer,
 )
 from app.services.job_tracking.runner import TrackedJobRunner
-from app.services.prepared_refresh_sync import sync_prepared_refresh
+from app.services.notifications.email_service import EmailService
 
 logger = logging.getLogger(__name__)
 
@@ -473,11 +475,6 @@ def exit_code_for_result(result: EconomicCalendarRefreshJobResult) -> int:
     if result.status not in ("success", "partial") or result.database_status == "failed":
         return 1
     return 0
-
-
-async def run_economic_calendar_refresh_job(dry_run: bool = False, no_email: bool = False) -> EconomicCalendarRefreshJobResult:
-    job = EconomicCalendarRefreshJob(dry_run=dry_run, no_email=no_email)
-    return await job.run()
 
 
 def print_smoke_report(result: EconomicCalendarRefreshJobResult):

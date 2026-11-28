@@ -10,7 +10,7 @@ from functools import partial
 from uuid import UUID
 
 from app.repositories.push_notifications_repository import PushRepository
-from app.services.expo_push import ExpoPush
+from app.services.notifications.expo_push import ExpoPush
 
 
 def process_one(repository, expo, now, receipts=False):
@@ -119,26 +119,9 @@ def main(argv=None):
             repository.prepare(now)
             for receipts in (False, True):
                 # First check is non-mutating; empty polls produce no run rows.
-                with repository.transaction() as cur:
-                    cur.execute(
-                        """SELECT 1 FROM notifications.deliveries d JOIN notifications.devices v ON v.id=d.device_id
-                        JOIN notifications.outbox o ON o.id=d.notification_id
-                        WHERE d.status=%s AND d.next_at<=%s AND v.project_id=%s AND v.environment=%s
-                        AND (d.lease_until IS NULL OR d.lease_until<=%s)
-                        AND (%s OR o.scheduled_at<=%s) LIMIT 1""",
-                        (
-                            "ticket" if receipts else "pending",
-                            now,
-                            project,
-                            environment,
-                            now,
-                            receipts,
-                            now,
-                        ),
-                    )
-                    due = bool(cur.fetchone())
+                due = repository.has_due_deliveries(now, receipts)
                 if due:
-                    from app.services.push_tracking import tracked_batch
+                    from app.services.notifications.push_tracking import tracked_batch
 
                     tracked_batch(
                         partial(process_batch, repository, expo, stop, receipts)

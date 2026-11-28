@@ -14,8 +14,11 @@ from app.models.tefas_prices import (
 )
 from app.providers.tefas.tefas_price_provider import TefasPriceProvider
 from app.repositories.tefas_latest_prices_repository import TefasLatestPricesRepository
-from app.services.tefas_price_transaction import apply_tefas_price_transaction
-from app.services.tefas_prices_service import TefasPricesService, plan_price_upserts
+from app.services.prices.tefas_price_transaction import apply_tefas_price_transaction
+from app.services.prices.tefas_prices_service import (
+    TefasPricesService,
+    plan_price_upserts,
+)
 
 logger = logging.getLogger(__name__)
 

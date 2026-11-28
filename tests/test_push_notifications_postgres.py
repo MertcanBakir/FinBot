@@ -594,7 +594,7 @@ def test_reset_preserves_push_settings_and_financial_sql_regressions(db):
 
 def test_tracking_commits_dispatch_metrics_without_provider_or_secrets(db):
     conn, dsn, a, b, project = db
-    from app.services.push_tracking import tracked_batch
+    from app.services.notifications.push_tracking import tracked_batch
 
     tracked_batch(
         lambda: dict(processed_count=1, failed=1), repository(dsn, project).factory

@@ -1,9 +1,9 @@
 """Send/receipt batches enter central job tracking without personal metrics."""
 
 from app.models.job_tracking import JobRunOutcome, JobRunSpecification
-from app.services.email_service import EmailService
 from app.services.job_tracking.notification.policy import JobNotificationRule
 from app.services.job_tracking.runner import TrackedJobRunner
+from app.services.notifications.email_service import EmailService
 
 
 class PushAdapter:

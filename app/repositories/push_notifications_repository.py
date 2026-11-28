@@ -8,7 +8,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from app.core.database import get_db_connection
-from app.services.push_notifications import plan
+from app.services.notifications.push_notifications import plan
 
 
 class PushRepository:
@@ -28,6 +28,19 @@ class PushRepository:
         ):
             cur.execute("SET LOCAL statement_timeout='20s'")
             yield cur
+
+    def has_due_deliveries(self, now, receipts=False):
+        with self.transaction() as cur:
+            cur.execute(
+                """SELECT 1 FROM notifications.deliveries d JOIN notifications.devices v ON v.id=d.device_id
+                JOIN notifications.outbox o ON o.id=d.notification_id
+                WHERE d.status=%s AND d.next_at<=%s AND v.project_id=%s AND v.environment=%s
+                AND (d.lease_until IS NULL OR d.lease_until<=%s)
+                AND (%s OR o.scheduled_at<=%s) LIMIT 1""",
+                ("ticket" if receipts else "pending", now, self.project_id,
+                 self.environment, now, receipts, now),
+            )
+            return bool(cur.fetchone())
 
     def prepare(self, now):
         count = 0

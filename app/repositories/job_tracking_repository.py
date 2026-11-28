@@ -100,13 +100,13 @@ class JobTrackingRepository:
         query = """
             INSERT INTO public.refresh_runs (
                 job_name, operation_type, scope, provider_id,
-                started_at, trigger_type, status,
+                started_at, trigger_type, execution_platform, status,
                 github_run_id, github_run_attempt,
                 notification_status, metrics, warnings
             )
             VALUES (
                 %s, %s, %s, %s,
-                %s, %s, 'running',
+                %s, %s, %s, 'running',
                 %s, %s,
                 'not_required', '{}'::jsonb, '[]'::jsonb
             )
@@ -126,6 +126,7 @@ class JobTrackingRepository:
                         provider_id,
                         context.started_at,
                         context.trigger_type,
+                        context.execution_platform,
                         context.github_run_id,
                         context.github_run_attempt,
                     ),
@@ -333,7 +334,7 @@ class JobTrackingRepository:
                 """
                 SELECT
                     id, job_name, operation_type, scope, provider_id,
-                    trigger_type, target_year, started_at, finished_at,
+                    trigger_type, execution_platform, started_at, finished_at,
                     coverage_start, coverage_end, status, sync_action, skip_reason,
                     fresh_event_count, final_event_count, warnings, metrics, error,
                     notification_status, notification_error, notified_at,
@@ -353,7 +354,7 @@ class JobTrackingRepository:
                 "scope": row[3],
                 "provider_id": row[4],
                 "trigger_type": row[5],
-                "target_year": row[6],
+                "execution_platform": row[6],
                 "started_at": row[7],
                 "finished_at": row[8],
                 "coverage_start": row[9],

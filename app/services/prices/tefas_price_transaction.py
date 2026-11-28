@@ -10,7 +10,7 @@ from app.models.tefas_prices import (
     TefasPriceSyncItem,
 )
 from app.repositories.tefas_latest_prices_repository import TefasLatestPricesRepository
-from app.services.tefas_prices_service import TefasPricesService
+from app.services.prices.tefas_prices_service import TefasPricesService
 
 
 @dataclass(frozen=True)

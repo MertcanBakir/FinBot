@@ -7,8 +7,8 @@ import pytest
 from app.models.economic_calendar import EconomicProviderResult, RollingEconomicCalendar
 from app.models.market import EconomicEvent
 from app.providers.calendar.base import CalendarProviderFetchResult
-from app.services.economic_calendar import EconomicCalendarService
-from app.services.economic_calendar_state_store import (
+from app.services.economic_calendar.economic_calendar import EconomicCalendarService
+from app.services.economic_calendar.economic_calendar_state_store import (
     SupabaseEconomicCalendarStateStore,
     merge_partial_economic_calendar,
 )

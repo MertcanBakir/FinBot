@@ -2,7 +2,7 @@ from typing import Optional
 
 from app.models.earnings import Bist100EarningsCalendar, Nasdaq100EarningsCalendar
 from app.models.economic_calendar import RollingEconomicCalendar
-from app.services.calendar_state_store import merge_bist_partial_calendar
+from app.services.earnings.calendar_state_store import merge_bist_partial_calendar
 
 
 class MemoryCalendarStateStore:

@@ -8,6 +8,7 @@ import psycopg
 from psycopg import Connection
 
 from app.core.config import settings
+from app.repositories.database_health_repository import DatabaseHealthRepository
 
 logger = logging.getLogger(__name__)
 
@@ -260,9 +261,7 @@ def check_database_health(
         with get_db_connection(database_url=database_url) as conn:
             # 1. Connectivity check (Read-only)
             try:
-                with conn.cursor() as cur:
-                    cur.execute("SELECT 1;")
-                    cur.fetchone()
+                DatabaseHealthRepository.check_connectivity(conn)
             except AssertionError:
                 raise
             except Exception:
@@ -280,17 +279,7 @@ def check_database_health(
 
             # 2. Schema check (Read-only)
             try:
-                with conn.cursor() as cur:
-                    cur.execute(
-                        """
-                        SELECT table_name
-                        FROM information_schema.tables
-                        WHERE table_schema = 'public'
-                          AND table_type = 'BASE TABLE';
-                        """
-                    )
-                    rows = cur.fetchall()
-                    public_tables = {row[0] for row in rows if row and row[0]}
+                public_tables = DatabaseHealthRepository.list_public_tables(conn)
             except AssertionError:
                 raise
             except Exception:

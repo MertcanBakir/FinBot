@@ -28,7 +28,7 @@ from app.providers.nasdaq.yahoo_nasdaq_provider import (
 from app.repositories.nasdaq_latest_prices_repository import (
     NasdaqLatestPricesRepository,
 )
-from app.services.nasdaq_prices_service import (
+from app.services.prices.nasdaq_prices_service import (
     NasdaqPricesService,
     compute_nasdaq_catalog_fingerprint,
     extract_ticker_dataframe,
@@ -1851,9 +1851,9 @@ def test_nasdaq_production_sources_free_of_legacy_slot_terminology():
         Path("app/providers/nasdaq/yahoo_nasdaq_provider.py"),
         Path("app/providers/nasdaq/__init__.py"),
         Path("app/jobs/nasdaq_latest_prices_job.py"),
-        Path("app/services/nasdaq_prices_report.py"),
+        Path("app/services/prices/nasdaq_prices_report.py"),
         Path("app/services/job_tracking/adapters/nasdaq_adapter.py"),
-        Path("app/services/nasdaq_prices_service.py"),
+        Path("app/services/prices/nasdaq_prices_service.py"),
         Path("README.md"),
     ]
 

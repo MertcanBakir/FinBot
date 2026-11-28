@@ -15,7 +15,7 @@ from app.models.earnings_refresh import (
     OfficialIrProviderSummary,
     OfficialIrRefreshSummary,
 )
-from app.services.earnings_refresh_report import (
+from app.services.earnings.earnings_refresh_report import (
     build_earnings_refresh_email_view,
     compare_bist_calendars,
     compare_nasdaq_calendars,

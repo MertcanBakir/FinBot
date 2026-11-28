@@ -2,7 +2,7 @@ import json
 from typing import Optional
 
 from app.models.market import EconomicEvent
-from app.services.economic_event_identity import (
+from app.services.economic_calendar.economic_event_identity import (
     economic_occurrence_key,
     economic_stable_identity,
 )

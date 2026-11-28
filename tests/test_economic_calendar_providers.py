@@ -16,7 +16,9 @@ from app.providers.calendar import (
     TcmbCalendarProvider,
     TuikCalendarProvider,
 )
-from app.services.economic_calendar import _validate_and_scope_provider_events
+from app.services.economic_calendar.economic_calendar import (
+    _validate_and_scope_provider_events,
+)
 
 FIXTURES_DIR = os.path.join(os.path.dirname(__file__), "fixtures", "economic_calendar")
 

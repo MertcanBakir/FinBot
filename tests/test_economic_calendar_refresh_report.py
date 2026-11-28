@@ -4,7 +4,7 @@ from app.models.economic_calendar_refresh import (
     EconomicEventDiff,
     EconomicProviderRefreshOutcome,
 )
-from app.services.economic_calendar_refresh_report import (
+from app.services.economic_calendar.economic_calendar_refresh_report import (
     format_economic_calendar_refresh_email_html,
     format_economic_calendar_refresh_email_text,
     format_economic_calendar_refresh_subject,

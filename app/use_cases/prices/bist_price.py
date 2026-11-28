@@ -15,14 +15,14 @@ from app.providers.bist.yahoo_bist_provider import (
     YahooBistPriceProvider,
 )
 from app.repositories.bist_latest_prices_repository import BistLatestPricesRepository
-from app.services.bist_prices_service import (
+from app.services.prices.bist_prices_service import (
     COMPLETENESS_THRESHOLD,
     BistPricesService,
     compute_bist_catalog_fingerprint,
     plan_bist_price_upserts,
     validate_bist_catalog,
 )
-from app.services.price_sync_transaction import apply_price_sync_transaction
+from app.services.prices.price_sync_transaction import apply_price_sync_transaction
 
 logger = logging.getLogger(__name__)
 

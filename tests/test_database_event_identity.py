@@ -1,7 +1,7 @@
 import json
 
 from app.models.market import EconomicEvent
-from app.services.database_event_identity import (
+from app.services.calendar_sync.database_event_identity import (
     build_bist_earnings_identity,
     build_economic_event_identity,
     build_nasdaq_earnings_identity,

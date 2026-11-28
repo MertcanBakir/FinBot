@@ -1203,8 +1203,3 @@ def format_earnings_refresh_email_text(result: EarningsRefreshJobResult) -> str:
         lines.append("")
 
     return "\n".join(lines)
-
-
-def format_earnings_refresh_email(result: EarningsRefreshJobResult) -> str:
-    """Backward-compatible delegation to plain text formatter."""
-    return format_earnings_refresh_email_text(result)

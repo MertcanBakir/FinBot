@@ -6,7 +6,7 @@ from uuid import UUID
 from psycopg import Connection
 
 from app.models.nasdaq_prices import NasdaqDbInstrument, NasdaqPriceSyncItem
-from app.services.nasdaq_prices_service import plan_nasdaq_price_upserts
+from app.services.prices.nasdaq_prices_service import plan_nasdaq_price_upserts
 
 logger = logging.getLogger(__name__)
 

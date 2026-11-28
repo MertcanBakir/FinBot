@@ -7,7 +7,7 @@ import pytest
 from app.models.economic_calendar import EconomicProviderResult, RollingEconomicCalendar
 from app.models.market import EconomicEvent
 from app.providers.calendar import CalendarProviderFetchResult, match_tracked_event
-from app.services.economic_calendar import EconomicCalendarService
+from app.services.economic_calendar.economic_calendar import EconomicCalendarService
 
 
 def test_tracked_events_allowlist_matching():
@@ -344,7 +344,7 @@ def test_model_accepts_same_timestamp_different_periods():
 
 
 def test_merge_preserves_same_timestamp_different_periods():
-    from app.services.economic_calendar_state_store import (
+    from app.services.economic_calendar.economic_calendar_state_store import (
         merge_partial_economic_calendar,
     )
     start_d = date(2026, 8, 17)
@@ -464,7 +464,9 @@ def test_tuik_identity_stable_across_publication():
 
 @pytest.mark.asyncio
 async def test_healthy_empty_with_only_out_of_scope_observed_candidates():
-    from app.services.economic_calendar import _validate_and_scope_provider_events
+    from app.services.economic_calendar.economic_calendar import (
+        _validate_and_scope_provider_events,
+    )
     tz_tr = ZoneInfo("Europe/Istanbul")
     cov_start = date(2026, 8, 17)
     cov_end = date(2026, 11, 15)
