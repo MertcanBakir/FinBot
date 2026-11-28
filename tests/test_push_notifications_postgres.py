@@ -140,7 +140,7 @@ def db(cluster):
             "TRUNCATE notifications.deliveries,notifications.outbox,notifications.devices,notifications.preferences CASCADE"
         )
         conn.execute(
-            "TRUNCATE public.earnings_events,public.economic_events,public.refresh_runs CASCADE"
+            "TRUNCATE public.earnings_events,public.economic_events,jobs.refresh_runs CASCADE"
         )
         a, b, project = uuid4(), uuid4(), uuid4()
         conn.execute("INSERT INTO auth.users VALUES(%s),(%s)", (a, b))
@@ -297,7 +297,7 @@ def test_edge_worker_tracking_runs_only_for_due_work_and_finishes(db):
             (run_id,),
         ).fetchone()["result"] is True
     row = conn.execute(
-        "SELECT job_name,status,operation_type,scope,metrics->>'prepared_count' prepared_count FROM public.refresh_runs WHERE id=%s",
+        "SELECT job_name,status,operation_type,scope,metrics->>'prepared_count' prepared_count FROM jobs.refresh_runs WHERE id=%s",
         (run_id,),
     ).fetchone()
     assert row == {
@@ -308,7 +308,7 @@ def test_edge_worker_tracking_runs_only_for_due_work_and_finishes(db):
         "prepared_count": "2",
     }
     assert conn.execute(
-        "SELECT count(*) n FROM public.provider_run_results WHERE refresh_run_id=%s",
+        "SELECT count(*) n FROM jobs.provider_run_results WHERE refresh_run_id=%s",
         (run_id,),
     ).fetchone()["n"] == 0
 
@@ -428,7 +428,7 @@ def test_edge_worker_persist_is_idempotent_and_binds_devices(db):
 
 def fresh_source(conn, now, status="success"):
     return conn.execute(
-        """INSERT INTO public.refresh_runs(job_name,started_at,finished_at,status,coverage_start,coverage_end,metrics)
+        """INSERT INTO jobs.refresh_runs(job_name,started_at,finished_at,status,coverage_start,coverage_end,metrics)
         VALUES('earnings_refresh_job',%s,%s,%s,%s,%s,'{"database_status":"success"}') RETURNING id""",
         (now, now, status, now.date(), now.date() + timedelta(days=3)),
     ).fetchone()["id"]
@@ -524,7 +524,7 @@ def test_real_macro_filter_preparation_replay_and_preferences(db):
     register(conn, a, project)
     now = datetime.now(timezone.utc).replace(hour=7, minute=0, second=0, microsecond=0)
     provider = conn.execute(
-        "INSERT INTO public.data_providers(code,name,provider_type) VALUES(%s,'Test','economic') RETURNING id",
+        "INSERT INTO jobs.data_providers(code,name,provider_type) VALUES(%s,'Test','economic') RETURNING id",
         (uuid4().hex,),
     ).fetchone()["id"]
     conn.execute(
@@ -600,7 +600,7 @@ def test_tracking_commits_dispatch_metrics_without_provider_or_secrets(db):
         lambda: dict(processed_count=1, failed=1), repository(dsn, project).factory
     )
     row = conn.execute(
-        "SELECT status,metrics,notification_status FROM public.refresh_runs WHERE job_name='push_notifications_batch' ORDER BY started_at DESC LIMIT 1"
+        "SELECT status,metrics,notification_status FROM jobs.refresh_runs WHERE job_name='push_notifications_batch' ORDER BY started_at DESC LIMIT 1"
     ).fetchone()
     assert row["status"] == "partial" and row["metrics"] == dict(
         processed_count=1, failed=1
@@ -865,7 +865,7 @@ def test_economic_slots_reschedule_filter_recheck_and_no_spacing(db):
     register(conn, a, project)
     now = datetime.now(timezone.utc).replace(microsecond=0)
     provider = conn.execute(
-        "INSERT INTO public.data_providers(code,name,provider_type) VALUES(%s,'Test','economic') RETURNING id",
+        "INSERT INTO jobs.data_providers(code,name,provider_type) VALUES(%s,'Test','economic') RETURNING id",
         (uuid4().hex,),
     ).fetchone()["id"]
     events = []

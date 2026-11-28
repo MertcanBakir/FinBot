@@ -11,13 +11,13 @@ class DatabaseHealthRepository:
             cur.fetchone()
 
     @staticmethod
-    def list_public_tables(conn: Connection) -> set[str]:
+    def list_expected_tables(conn: Connection) -> set[str]:
         with conn.cursor() as cur:
             cur.execute(
-                """SELECT table_name
+                """SELECT table_schema, table_name
                 FROM information_schema.tables
-                WHERE table_schema = 'public'
+                WHERE table_schema IN ('public', 'jobs')
                   AND table_type = 'BASE TABLE';"""
             )
             rows = cur.fetchall()
-            return {row[0] for row in rows if row and row[0]}
+            return {f"{row[0]}.{row[1]}" for row in rows if row and len(row) > 1 and row[0] and row[1]}

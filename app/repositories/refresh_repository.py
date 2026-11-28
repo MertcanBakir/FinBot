@@ -60,7 +60,7 @@ class RefreshRepository:
               coverage_start,
               coverage_end,
               status
-            FROM refresh_runs
+            FROM jobs.refresh_runs
             WHERE job_name = %s
               AND coverage_start IS NOT NULL
               AND coverage_end IS NOT NULL
@@ -83,7 +83,7 @@ class RefreshRepository:
               ee.source_url
             FROM earnings_events ee
             JOIN instruments i ON i.id = ee.instrument_id
-            LEFT JOIN data_providers p ON p.id = ee.provider_id
+            LEFT JOIN jobs.data_providers p ON p.id = ee.provider_id
             WHERE ee.market = 'BIST100'
               AND ee.is_active = true
               AND ee.earnings_date BETWEEN %s AND %s
@@ -112,7 +112,7 @@ class RefreshRepository:
     def get_provider_id_map(conn: Connection) -> Dict[str, UUID]:
         """Fetch all data providers mapping code -> UUID."""
         with conn.cursor() as cur:
-            cur.execute("SELECT code, id FROM data_providers;")
+            cur.execute("SELECT code, id FROM jobs.data_providers;")
             rows = cur.fetchall()
             return {row[0]: UUID(str(row[1])) for row in rows}
 
@@ -433,7 +433,7 @@ class RefreshRepository:
               e.carried_forward,
               e.is_stale
             FROM economic_events e
-            LEFT JOIN data_providers p ON e.provider_id = p.id
+            LEFT JOIN jobs.data_providers p ON e.provider_id = p.id
             WHERE e.is_active = true
               AND e.scheduled_at >= %s
               AND e.scheduled_at <= %s

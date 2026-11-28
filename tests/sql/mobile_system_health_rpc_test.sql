@@ -146,13 +146,13 @@ BEGIN
 
     -- 3b. anon role direct SELECT denial
     BEGIN
-        PERFORM count(*) FROM public.refresh_runs;
+        PERFORM count(*) FROM jobs.refresh_runs;
     EXCEPTION WHEN insufficient_privilege THEN
         v_caught_anon_select_rr := true;
     END;
 
     BEGIN
-        PERFORM count(*) FROM public.provider_run_results;
+        PERFORM count(*) FROM jobs.provider_run_results;
     EXCEPTION WHEN insufficient_privilege THEN
         v_caught_anon_select_prr := true;
     END;
@@ -179,13 +179,13 @@ BEGIN
 
     -- 3d. authenticated role direct SELECT denial
     BEGIN
-        PERFORM count(*) FROM public.refresh_runs;
+        PERFORM count(*) FROM jobs.refresh_runs;
     EXCEPTION WHEN insufficient_privilege THEN
         v_caught_auth_select_rr := true;
     END;
 
     BEGIN
-        PERFORM count(*) FROM public.provider_run_results;
+        PERFORM count(*) FROM jobs.provider_run_results;
     EXCEPTION WHEN insufficient_privilege THEN
         v_caught_auth_select_prr := true;
     END;
@@ -211,7 +211,7 @@ END $$;
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', true);
 
 -- Isolate and prepare clean fixture data
-DELETE FROM public.refresh_runs WHERE job_name IN (
+DELETE FROM jobs.refresh_runs WHERE job_name IN (
     'bist_latest_prices_job', 'nasdaq_latest_prices_job', 'binance_crypto_latest_prices_job',
     'tefas_latest_prices_job', 'fx_latest_price_job', 'earnings_refresh_job',
     'economic_calendar_refresh_job', 'portfolio_snapshots_job',
@@ -238,7 +238,7 @@ END $$;
 
 -- Populate Discriminative Fixtures
 -- 1. bist_latest_prices_job: On-time success
-INSERT INTO public.refresh_runs (
+INSERT INTO jobs.refresh_runs (
     id, job_name, operation_type, scope, status, sync_action, started_at, finished_at, created_at, updated_at
 ) VALUES (
     '10000000-0000-0000-0000-000000000001', 'bist_latest_prices_job', 'prices_sync', 'BIST100',
@@ -246,7 +246,7 @@ INSERT INTO public.refresh_runs (
 );
 
 -- 2. nasdaq_latest_prices_job: Overdue success (> 72 hours)
-INSERT INTO public.refresh_runs (
+INSERT INTO jobs.refresh_runs (
     id, job_name, operation_type, scope, status, sync_action, started_at, finished_at, created_at, updated_at
 ) VALUES (
     '10000000-0000-0000-0000-000000000002', 'nasdaq_latest_prices_job', 'prices_sync', 'NASDAQ100',
@@ -254,7 +254,7 @@ INSERT INTO public.refresh_runs (
 );
 
 -- 3. binance_crypto_latest_prices_job: Normal running (< 2 hours, duration_seconds must be NULL)
-INSERT INTO public.refresh_runs (
+INSERT INTO jobs.refresh_runs (
     id, job_name, operation_type, scope, status, sync_action, started_at, finished_at, created_at, updated_at
 ) VALUES (
     '10000000-0000-0000-0000-000000000003', 'binance_crypto_latest_prices_job', 'prices_sync', 'CRYPTO',
@@ -262,7 +262,7 @@ INSERT INTO public.refresh_runs (
 );
 
 -- 4. tefas_latest_prices_job: Overdue running (> 2 hours)
-INSERT INTO public.refresh_runs (
+INSERT INTO jobs.refresh_runs (
     id, job_name, operation_type, scope, status, sync_action, started_at, finished_at, created_at, updated_at
 ) VALUES (
     '10000000-0000-0000-0000-000000000004', 'tefas_latest_prices_job', 'prices_sync', 'TEFAS',
@@ -271,14 +271,14 @@ INSERT INTO public.refresh_runs (
 
 -- 5. fx_latest_price_job: Uncompleted newer success vs Completed older success
 -- Older completed success (5 hours ago):
-INSERT INTO public.refresh_runs (
+INSERT INTO jobs.refresh_runs (
     id, job_name, operation_type, scope, status, sync_action, started_at, finished_at, created_at, updated_at
 ) VALUES (
     '10000000-0000-0000-0000-000000000005', 'fx_latest_price_job', 'prices_sync', 'FX',
     'success', 'updated', now() - interval '5 hours', now() - interval '4 hours 55 minutes', now() - interval '5 hours', now() - interval '4 hours 55 minutes'
 );
 -- Newer uncompleted success (1 hour ago, finished_at IS NULL):
-INSERT INTO public.refresh_runs (
+INSERT INTO jobs.refresh_runs (
     id, job_name, operation_type, scope, status, sync_action, started_at, finished_at, created_at, updated_at
 ) VALUES (
     '10000000-0000-0000-0000-000000000006', 'fx_latest_price_job', 'prices_sync', 'FX',
@@ -286,13 +286,13 @@ INSERT INTO public.refresh_runs (
 );
 
 -- 6. earnings_refresh_job: Failed with recent success (10 hours ago -> warning / JOB_FAILED)
-INSERT INTO public.refresh_runs (
+INSERT INTO jobs.refresh_runs (
     id, job_name, operation_type, scope, status, sync_action, started_at, finished_at, created_at, updated_at
 ) VALUES (
     '10000000-0000-0000-0000-000000000007', 'earnings_refresh_job', 'calendar_refresh', 'EARNINGS',
     'success', 'updated', now() - interval '10 hours', now() - interval '9 hours 55 minutes', now() - interval '10 hours', now() - interval '9 hours 55 minutes'
 );
-INSERT INTO public.refresh_runs (
+INSERT INTO jobs.refresh_runs (
     id, job_name, operation_type, scope, status, sync_action, error, started_at, finished_at, created_at, updated_at
 ) VALUES (
     '10000000-0000-0000-0000-000000000008', 'earnings_refresh_job', 'calendar_refresh', 'EARNINGS',
@@ -300,7 +300,7 @@ INSERT INTO public.refresh_runs (
 );
 
 -- 7. economic_calendar_refresh_job: Overdue partial (> 36 hours -> warning / JOB_OVERDUE)
-INSERT INTO public.refresh_runs (
+INSERT INTO jobs.refresh_runs (
     id, job_name, operation_type, scope, status, sync_action, started_at, finished_at, created_at, updated_at
 ) VALUES (
     '10000000-0000-0000-0000-000000000009', 'economic_calendar_refresh_job', 'calendar_refresh', 'ECONOMIC',
@@ -308,7 +308,7 @@ INSERT INTO public.refresh_runs (
 );
 
 -- 8. portfolio_snapshots_job: Overdue skipped (> 36 hours -> warning / JOB_OVERDUE)
-INSERT INTO public.refresh_runs (
+INSERT INTO jobs.refresh_runs (
     id, job_name, operation_type, scope, status, sync_action, started_at, finished_at, created_at, updated_at
 ) VALUES (
     '10000000-0000-0000-0000-000000000010', 'portfolio_snapshots_job', 'portfolio_snapshot', 'PORTFOLIO',
@@ -316,7 +316,7 @@ INSERT INTO public.refresh_runs (
 );
 
 -- Unallowed fake job (must be ignored)
-INSERT INTO public.refresh_runs (
+INSERT INTO jobs.refresh_runs (
     id, job_name, operation_type, scope, status, sync_action, started_at, finished_at, created_at, updated_at
 ) VALUES (
     '10000000-0000-0000-0000-000000000099', 'internal_fake_unallowed_job', 'prices_sync', 'BIST100',
@@ -335,16 +335,16 @@ DECLARE
     v_after_rr_count integer;
     v_after_prr_count integer;
 BEGIN
-    SELECT count(*) INTO v_before_rr_count FROM public.refresh_runs;
-    SELECT count(*) INTO v_before_prr_count FROM public.provider_run_results;
+    SELECT count(*) INTO v_before_rr_count FROM jobs.refresh_runs;
+    SELECT count(*) INTO v_before_prr_count FROM jobs.provider_run_results;
 
     -- Execute RPC
     SELECT count(*), count(DISTINCT job_code), count(*) FILTER (WHERE duration_seconds < 0)
     INTO v_total_rows, v_unique_codes, v_neg_durations
     FROM public.get_mobile_system_health();
 
-    SELECT count(*) INTO v_after_rr_count FROM public.refresh_runs;
-    SELECT count(*) INTO v_after_prr_count FROM public.provider_run_results;
+    SELECT count(*) INTO v_after_rr_count FROM jobs.refresh_runs;
+    SELECT count(*) INTO v_after_prr_count FROM jobs.provider_run_results;
 
     -- Read-only count invariance
     IF v_before_rr_count <> v_after_rr_count OR v_before_prr_count <> v_after_prr_count THEN

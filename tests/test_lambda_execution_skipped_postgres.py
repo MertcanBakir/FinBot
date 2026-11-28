@@ -41,6 +41,7 @@ def pg_connection_info(tmp_path_factory):
             conn.execute((ROOT / "supabase/migrations/20261127080046_crypto_job_idempotency.sql").read_text(), prepare=False)
             conn.execute((ROOT / "supabase/migrations/20261128102109_job_execution_skipped.sql").read_text(), prepare=False)
             conn.execute((ROOT / "supabase/migrations/20261128102125_lambda_job_leases.sql").read_text(), prepare=False)
+            conn.execute("CREATE SCHEMA jobs; ALTER TABLE private.job_execution_keys SET SCHEMA jobs; ALTER TABLE private.lambda_job_leases SET SCHEMA jobs", prepare=False)
         yield info
     finally:
         subprocess.run([str(binaries / "pg_ctl"), "-D", str(root / "db"), "-m", "fast", "-w", "stop"], check=True, capture_output=True)
@@ -72,9 +73,9 @@ def test_skipped_persists_and_duplicate_does_not_run(monkeypatch, pg_connection_
     assert handler.lambda_handler(event, None) == {"status": "skipped", "dry_run": False, "reason": "already_completed"}
     assert len(calls) == 1
     with CONNECT(**pg_connection_info) as conn:
-        assert conn.execute("SELECT status, attempt_count FROM private.job_execution_keys WHERE job_name = %s AND execution_key = %s", (job_name, handler._execution_key(event))).fetchone() == ("skipped", 1)
+        assert conn.execute("SELECT status, attempt_count FROM jobs.job_execution_keys WHERE job_name = %s AND execution_key = %s", (job_name, handler._execution_key(event))).fetchone() == ("skipped", 1)
         with pytest.raises(psycopg.errors.CheckViolation):
-            conn.execute("UPDATE private.job_execution_keys SET status = 'invalid' WHERE job_name = %s", (job_name,))
+            conn.execute("UPDATE jobs.job_execution_keys SET status = 'invalid' WHERE job_name = %s", (job_name,))
 
 
 def test_active_lease_blocks_distinct_triggers_and_expired_lease_recovers(monkeypatch, pg_connection_info):
@@ -84,8 +85,8 @@ def test_active_lease_blocks_distinct_triggers_and_expired_lease_recovers(monkey
     old_owner = uuid4()
     old_key = "manual:" + str(uuid4())
     with CONNECT(**pg_connection_info) as conn:
-        conn.execute("INSERT INTO private.lambda_job_leases VALUES (%s, %s, clock_timestamp() + interval '1 minute')", (job_name, old_owner))
-        conn.execute("INSERT INTO private.job_execution_keys(job_name, execution_key, status) VALUES (%s, %s, 'running')", (job_name, old_key))
+        conn.execute("INSERT INTO jobs.lambda_job_leases VALUES (%s, %s, clock_timestamp() + interval '1 minute')", (job_name, old_owner))
+        conn.execute("INSERT INTO jobs.job_execution_keys(job_name, execution_key, status) VALUES (%s, %s, 'running')", (job_name, old_key))
 
     @contextmanager
     def connection():
@@ -100,11 +101,11 @@ def test_active_lease_blocks_distinct_triggers_and_expired_lease_recovers(monkey
     with pytest.raises(RuntimeError, match="busy"):
         common.run_tracked_lambda_job(event, **kwargs)
     with CONNECT(**pg_connection_info) as conn:
-        conn.execute("UPDATE private.lambda_job_leases SET expires_at = clock_timestamp() - interval '1 second' WHERE job_name = %s", (job_name,))
+        conn.execute("UPDATE jobs.lambda_job_leases SET expires_at = clock_timestamp() - interval '1 second' WHERE job_name = %s", (job_name,))
     assert common.run_tracked_lambda_job(event, **kwargs)["status"] == "success"
     with CONNECT(**pg_connection_info) as conn:
-        assert conn.execute("SELECT status FROM private.job_execution_keys WHERE job_name = %s AND execution_key = %s", (job_name, old_key)).fetchone() == ("failed",)
-        assert conn.execute("SELECT count(*) FROM private.lambda_job_leases WHERE job_name = %s", (job_name,)).fetchone() == (0,)
+        assert conn.execute("SELECT status FROM jobs.job_execution_keys WHERE job_name = %s AND execution_key = %s", (job_name, old_key)).fetchone() == ("failed",)
+        assert conn.execute("SELECT count(*) FROM jobs.lambda_job_leases WHERE job_name = %s", (job_name,)).fetchone() == (0,)
 
 
 def test_previous_owner_cannot_finish_or_remove_new_owner(pg_connection_info):
@@ -112,7 +113,7 @@ def test_previous_owner_cannot_finish_or_remove_new_owner(pg_connection_info):
 
     job_name, old_owner, new_owner = f"lease-test-{uuid4()}", uuid4(), uuid4()
     with CONNECT(**pg_connection_info) as conn:
-        conn.execute("INSERT INTO private.lambda_job_leases VALUES (%s, %s, clock_timestamp() + interval '1 minute')", (job_name, new_owner))
+        conn.execute("INSERT INTO jobs.lambda_job_leases VALUES (%s, %s, clock_timestamp() + interval '1 minute')", (job_name, new_owner))
 
     @contextmanager
     def connection():
@@ -122,7 +123,7 @@ def test_previous_owner_cannot_finish_or_remove_new_owner(pg_connection_info):
     with pytest.raises(RuntimeError, match="ownership was lost"):
         _finish_lease(connection, job_name, None, old_owner, "success")
     with CONNECT(**pg_connection_info) as conn:
-        assert conn.execute("SELECT owner_id FROM private.lambda_job_leases WHERE job_name = %s", (job_name,)).fetchone() == (new_owner,)
+        assert conn.execute("SELECT owner_id FROM jobs.lambda_job_leases WHERE job_name = %s", (job_name,)).fetchone() == (new_owner,)
 
 
 def test_concurrent_different_triggers_cannot_run_same_job(monkeypatch, pg_connection_info):

@@ -89,7 +89,7 @@ def test_canonical_job_names_contract():
 
     latest_state_queries = [
         (q, p) for q, p in queries
-        if "FROM refresh_runs" in q and "WHERE job_name = %s" in q
+        if "FROM jobs.refresh_runs" in q and "WHERE job_name = %s" in q
     ]
     assert len(latest_state_queries) == 3
     # BIST queried earnings_refresh_job
@@ -438,7 +438,7 @@ def test_new_process_state_store_restores_from_database():
     # Verify that both BIST and NASDAQ used JOB_NAME_EARNINGS_REFRESH and Economic used JOB_NAME_ECONOMIC_CALENDAR_REFRESH
     state_queries = [
         (q, p) for q, p in queries
-        if "FROM refresh_runs" in q and "WHERE job_name = %s" in q
+        if "FROM jobs.refresh_runs" in q and "WHERE job_name = %s" in q
     ]
     assert len(state_queries) == 3
     assert state_queries[0][1] == (JOB_NAME_EARNINGS_REFRESH,)

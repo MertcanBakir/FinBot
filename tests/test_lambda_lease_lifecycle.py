@@ -59,7 +59,7 @@ def test_unexpected_error_records_failure_and_releases_lease(monkeypatch):
         )
     calls = conn.cursor.return_value.__enter__.return_value.execute.call_args_list
     assert calls[-2].args[1][0] == "failed"
-    assert "DELETE FROM private.lambda_job_leases" in calls[-1].args[0]
+    assert "DELETE FROM jobs.lambda_job_leases" in calls[-1].args[0]
 
 
 def test_lease_covers_remaining_lambda_time_with_safety_margin(monkeypatch):

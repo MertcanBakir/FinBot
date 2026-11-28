@@ -2,7 +2,7 @@
 -- Source tables: data_providers, instruments, kap_member_mappings.
 BEGIN;
 
-INSERT INTO public.data_providers (
+INSERT INTO jobs.data_providers (
     code, name, provider_type, official_source, base_url, is_active
 ) VALUES
     ('BEA', 'U.S. Bureau of Economic Analysis', 'economic', true, 'https://www.bea.gov', true),

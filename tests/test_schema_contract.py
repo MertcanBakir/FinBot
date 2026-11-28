@@ -91,8 +91,8 @@ def test_schema_contract_refresh_runs_columns():
     JobTrackingRepository.start_run(mock_conn, spec, ctx)
     start_sql = mock_cur.execute.call_args[0][0]
 
-    # Extract columns from INSERT INTO public.refresh_runs (...)
-    insert_match = re.search(r"INSERT\s+INTO\s+public\.refresh_runs\s*\((.*?)\)", start_sql, re.DOTALL | re.IGNORECASE)
+    # Extract columns from INSERT INTO jobs.refresh_runs (...)
+    insert_match = re.search(r"INSERT\s+INTO\s+jobs\.refresh_runs\s*\((.*?)\)", start_sql, re.DOTALL | re.IGNORECASE)
     assert insert_match is not None, "Could not match INSERT columns in start_run SQL"
     start_cols = {c.strip() for c in insert_match.group(1).split(",")}
     assert start_cols.issubset(canonical_refresh_runs_columns), (
@@ -128,7 +128,7 @@ def test_schema_contract_refresh_runs_columns():
     )
     finalize_sql = mock_cur.execute.call_args[0][0]
 
-    update_set_match = re.search(r"UPDATE\s+public\.refresh_runs\s+SET\s+(.*?)\s+WHERE", finalize_sql, re.DOTALL | re.IGNORECASE)
+    update_set_match = re.search(r"UPDATE\s+jobs\.refresh_runs\s+SET\s+(.*?)\s+WHERE", finalize_sql, re.DOTALL | re.IGNORECASE)
     assert update_set_match is not None, "Could not match UPDATE SET columns in finalize_run SQL"
     finalize_cols = {item.split("=")[0].strip() for item in update_set_match.group(1).split(",")}
     assert finalize_cols.issubset(canonical_refresh_runs_columns), (
@@ -153,7 +153,7 @@ def test_schema_contract_refresh_runs_columns():
         notified_at=datetime.now(timezone.utc),
     )
     notif_sql = mock_cur.execute.call_args[0][0]
-    notif_set_match = re.search(r"UPDATE\s+public\.refresh_runs\s+SET\s+(.*?)\s+WHERE", notif_sql, re.DOTALL | re.IGNORECASE)
+    notif_set_match = re.search(r"UPDATE\s+jobs\.refresh_runs\s+SET\s+(.*?)\s+WHERE", notif_sql, re.DOTALL | re.IGNORECASE)
     assert notif_set_match is not None, "Could not match UPDATE SET columns in update_notification_status SQL"
     notif_cols = {item.split("=")[0].strip() for item in notif_set_match.group(1).split(",")}
     assert notif_cols.issubset(canonical_refresh_runs_columns), (
@@ -205,7 +205,7 @@ def test_schema_contract_provider_run_results_columns():
     JobTrackingRepository.upsert_provider_results(mock_conn, uuid4(), results)
     upsert_sql = mock_cur.execute.call_args[0][0]
 
-    insert_match = re.search(r"INSERT\s+INTO\s+public\.provider_run_results\s*\((.*?)\)", upsert_sql, re.DOTALL | re.IGNORECASE)
+    insert_match = re.search(r"INSERT\s+INTO\s+jobs\.provider_run_results\s*\((.*?)\)", upsert_sql, re.DOTALL | re.IGNORECASE)
     assert insert_match is not None, "Could not match INSERT columns in upsert_provider_results SQL"
     provider_cols = {c.strip() for c in insert_match.group(1).split(",")}
     assert provider_cols.issubset(canonical_provider_columns), (
