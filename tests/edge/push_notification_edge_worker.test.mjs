@@ -91,8 +91,8 @@ test("timezone helpers preserve local calendar and wall-clock time", () => {
   );
 });
 
-test("planner keeps daily portfolio notice limited to profit and loss", async () => {
-  const now = new Date("2026-11-19T21:00:00.000Z");
+test("planner keeps daily portfolio notice limited to profit and loss after 00:30", async () => {
+  const now = new Date("2026-11-19T21:35:00.000Z");
   const snapshot = {
     id: "snapshot-1",
     portfolio_id: "portfolio-1",
@@ -122,6 +122,16 @@ test("planner keeps daily portfolio notice limited to profit and loss", async ()
   assert.ok(daily);
   assert.match(daily.body, /\+125\.00 TRY/);
   assert.doesNotMatch(daily.body, /toplam|değer/i);
+  assert.equal(daily.scheduled_at, "2026-11-19T21:30:00.000Z");
+  assert.equal(daily.expires_at, "2026-11-19T23:00:00.000Z");
+  for (const beforeOrAfter of ["2026-11-19T21:29:00.000Z", "2026-11-19T23:00:00.000Z"]) {
+    const outside = await planNotifications({
+      now: new Date(beforeOrAfter), preferences: prefs(), earnings: [], allEarnings: [],
+      watchlist: [], tomorrow: [], macro: [], snapshot, earningsFresh: false,
+      portfolioAvailable: true,
+    });
+    assert.equal(outside.some((notice) => notice.kind === "daily_portfolio"), false);
+  }
 });
 
 test("planner emits fresh empty-day summaries and avoids unsourced empty claims", async () => {
