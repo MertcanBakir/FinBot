@@ -6,7 +6,7 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from app.core.database import get_db_connection
-from app.models.job_tracking import JobRunSpecification
+from app.models.job_tracking import JobRunContext, JobRunSpecification
 from app.models.portfolio_snapshots import (
     PortfolioSnapshotFailure,
     PortfolioSnapshotJobResult,
@@ -75,7 +75,24 @@ def run_job(
     parser.add_argument("--snapshot-date", type=date.fromisoformat)
     parser.add_argument("--no-email", action="store_true")
     args = parser.parse_args(argv)
-    dry_run = not args.apply_db
+    return execute_tracked_job(
+        dry_run=not args.apply_db,
+        no_email=args.no_email,
+        snapshot_date=args.snapshot_date,
+        email_service=email_service,
+        db_connection_factory=db_connection_factory,
+    )
+
+
+def execute_tracked_job(
+    *,
+    dry_run: bool = True,
+    no_email: bool = False,
+    snapshot_date: date | None = None,
+    email_service: EmailService | None = None,
+    db_connection_factory: Any | None = None,
+    run_context: JobRunContext | None = None,
+) -> PortfolioSnapshotJobResult:
     email_svc = email_service or EmailService()
 
     runner = TrackedJobRunner(
@@ -94,10 +111,11 @@ def run_job(
 
     return runner.run(
         lambda _ctx: _execute_portfolio_snapshots_job(
-            args=args,
+            args=argparse.Namespace(apply_db=not dry_run, snapshot_date=snapshot_date),
         ),
         dry_run=dry_run,
-        no_email=args.no_email,
+        no_email=no_email,
+        context=run_context,
     )
 
 
