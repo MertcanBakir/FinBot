@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from app.services.push_notifications import plan
+from app.services.notifications.push_notifications import plan
 
 
 def at(hour, minute=0):

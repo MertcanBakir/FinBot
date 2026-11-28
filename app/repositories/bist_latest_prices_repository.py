@@ -6,7 +6,7 @@ from uuid import UUID
 from psycopg import Connection
 
 from app.models.bist_prices import BistDbInstrument, BistPriceSyncItem
-from app.services.bist_prices_service import plan_bist_price_upserts
+from app.services.prices.bist_prices_service import plan_bist_price_upserts
 
 logger = logging.getLogger(__name__)
 

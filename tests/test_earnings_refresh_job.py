@@ -16,7 +16,7 @@ from app.models.earnings import (
     Nasdaq100EarningsCalendar,
     NasdaqEarningsEvent,
 )
-from app.services.bist100_earnings import Bist100EarningsRefreshBundle
+from app.services.earnings.bist100_earnings import Bist100EarningsRefreshBundle
 from tests.conftest import create_mock_db_connection
 from tests.state_store_fakes import MemoryCalendarStateStore
 

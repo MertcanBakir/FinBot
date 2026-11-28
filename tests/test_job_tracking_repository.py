@@ -49,6 +49,7 @@ def test_start_run_inserts_refresh_run():
     context = JobRunContext(
         started_at=datetime(2026, 8, 28, 10, 0, tzinfo=timezone.utc),
         trigger_type="scheduled",
+        execution_platform="github_actions",
         dry_run=False,
         no_email=False,
         github_run_id="12345678",
@@ -66,8 +67,9 @@ def test_start_run_inserts_refresh_run():
     assert args[2] == "NASDAQ100"
     assert args[4] == context.started_at
     assert args[5] == "scheduled"
-    assert args[6] == "12345678"
-    assert args[7] == 1
+    assert args[6] == "github_actions"
+    assert args[7] == "12345678"
+    assert args[8] == 1
 
 
 def test_finalize_run_updates_record():
@@ -275,3 +277,15 @@ def test_get_provider_id_map_fails_closed_when_empty():
         JobTrackingRepository.get_provider_id_map(RealDbConn())
 
     assert "empty or inaccessible" in str(exc_info.value)
+
+
+def test_get_run_exposes_execution_platform_without_target_year():
+    conn = MagicMock()
+    row = tuple(range(26))
+    conn.cursor.return_value.__enter__.return_value.fetchone.return_value = row
+
+    run = JobTrackingRepository.get_run(conn, uuid4())
+
+    assert run["execution_platform"] == row[6]
+    assert "target_year" not in run
+    assert "execution_platform" in conn.cursor.return_value.__enter__.return_value.execute.call_args.args[0]

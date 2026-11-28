@@ -22,7 +22,7 @@ from app.providers.earnings.official_ir.registry import (
     OfficialIrRegistry,
     official_ir_registry,
 )
-from app.services.bist_reconciliation import (
+from app.services.earnings.bist_reconciliation import (
     reconcile_kap_and_official_ir,
     scope_official_ir_results,
 )

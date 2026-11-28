@@ -7,12 +7,12 @@ from app.models.fx_prices import FxPriceJobResult
 from app.models.job_tracking import JobRunContext, JobRunSpecification
 from app.providers.fx import YahooFxProvider
 from app.repositories.fx_latest_price_repository import FxLatestPriceRepository
-from app.services.email_service import EmailService
-from app.services.fx_prices_service import FxPricesService
 from app.services.job_tracking.adapters.fx_adapter import FxPriceResultAdapter
 from app.services.job_tracking.notification.policy import JobNotificationRule
 from app.services.job_tracking.notification.renderer import FxPriceEmailRenderer
 from app.services.job_tracking.runner import TrackedJobRunner
+from app.services.notifications.email_service import EmailService
+from app.services.prices.fx_prices_service import FxPricesService
 
 logger = logging.getLogger(__name__)
 

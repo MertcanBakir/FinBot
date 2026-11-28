@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from uuid import UUID, uuid4
 
 from app.models.job_tracking import JobRunContext
+from app.repositories.lambda_execution_repository import LambdaExecutionRepository
 
 
 def _execution_key(event: dict) -> str:
@@ -39,6 +40,7 @@ def run_tracked_lambda_job(event, *, job_name, mode_name, busy_message, failure_
     run_context = JobRunContext(
         started_at=datetime.now(timezone.utc),
         trigger_type="scheduled" if event.get("source") == "finbot.scheduler" else "manual",
+        execution_platform="aws_lambda",
         dry_run=dry_run,
     )
 
@@ -49,36 +51,11 @@ def run_tracked_lambda_job(event, *, job_name, mode_name, busy_message, failure_
     owner = uuid4()
     with connection_factory() as conn:
         with conn.transaction():
-            with conn.cursor() as cur:
-                cur.execute(
-                    """INSERT INTO private.lambda_job_leases (job_name, owner_id, expires_at)
-                       VALUES (%s, %s, clock_timestamp() + %s * interval '1 second')
-                       ON CONFLICT (job_name) DO UPDATE
-                       SET owner_id = EXCLUDED.owner_id, expires_at = EXCLUDED.expires_at
-                       WHERE private.lambda_job_leases.expires_at <= clock_timestamp()
-                       RETURNING owner_id""", (job_name, owner, lease_seconds),
-                )
-                if cur.fetchone() is None:
-                    raise RuntimeError(busy_message)
-                # Any remaining running record belongs to a previous owner that
-                # timed out before recording its outcome.
-                cur.execute(
-                    "UPDATE private.job_execution_keys SET status = 'failed', finished_at = clock_timestamp() "
-                    "WHERE job_name = %s AND status = 'running'", (job_name,),
-                )
-                if key:
-                    cur.execute(
-                        """INSERT INTO private.job_execution_keys (job_name, execution_key, status)
-                           VALUES (%s, %s, 'running')
-                           ON CONFLICT (job_name, execution_key) DO UPDATE
-                           SET status = 'running', attempt_count = private.job_execution_keys.attempt_count + 1,
-                               started_at = clock_timestamp(), finished_at = NULL
-                           WHERE private.job_execution_keys.status = 'failed'
-                           RETURNING status""", (job_name, key),
-                    )
-                    if cur.fetchone() is None:
-                        cur.execute("DELETE FROM private.lambda_job_leases WHERE job_name = %s AND owner_id = %s", (job_name, owner))
-                        return {"status": "skipped", "reason": "already_completed", "dry_run": False}
+            acquired = LambdaExecutionRepository.begin(conn, job_name, key, owner, lease_seconds)
+    if acquired is False:
+        raise RuntimeError(busy_message)
+    if acquired is None:
+        return {"status": "skipped", "reason": "already_completed", "dry_run": False}
 
     try:
         result = execute_job(dry_run=dry_run, run_context=run_context)
@@ -97,18 +74,4 @@ def run_tracked_lambda_job(event, *, job_name, mode_name, busy_message, failure_
 def _finish_lease(connection_factory, job_name, key, owner, status):
     with connection_factory() as conn:
         with conn.transaction():
-            with conn.cursor() as cur:
-                # Lock and verify the owner before changing either record.
-                cur.execute(
-                    "SELECT owner_id FROM private.lambda_job_leases WHERE job_name = %s AND owner_id = %s FOR UPDATE",
-                    (job_name, owner),
-                )
-                if cur.fetchone() is None:
-                    raise RuntimeError("Lambda job lease ownership was lost")
-                if key:
-                    cur.execute(
-                        "UPDATE private.job_execution_keys SET status = %s, finished_at = clock_timestamp() "
-                        "WHERE job_name = %s AND execution_key = %s AND status = 'running'",
-                        (status, job_name, key),
-                    )
-                cur.execute("DELETE FROM private.lambda_job_leases WHERE job_name = %s AND owner_id = %s", (job_name, owner))
+            LambdaExecutionRepository.finish(conn, job_name, key, owner, status)

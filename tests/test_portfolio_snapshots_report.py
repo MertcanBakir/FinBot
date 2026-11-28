@@ -9,7 +9,7 @@ from app.models.portfolio_snapshots import (
 from app.services.job_tracking.notification.renderer import (
     PortfolioSnapshotEmailRenderer,
 )
-from app.services.portfolio_snapshots_report import (
+from app.services.portfolio.portfolio_snapshots_report import (
     format_datetime_tr,
     format_portfolio_snapshots_email_html,
     format_portfolio_snapshots_email_text,

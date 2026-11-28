@@ -14,11 +14,11 @@ from app.models.earnings import (
     NasdaqEarningsCalendar,
     NasdaqEarningsEvent,
 )
-from app.services.bist100_earnings import (
+from app.services.earnings.bist100_earnings import (
     Bist100EarningsService,
     build_bist100_rolling_calendar,
 )
-from app.services.nasdaq100_earnings import (
+from app.services.earnings.nasdaq100_earnings import (
     Nasdaq100EarningsService,
     build_nasdaq100_rolling_calendar,
 )

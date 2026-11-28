@@ -2,7 +2,7 @@ from unittest.mock import MagicMock, Mock
 
 import pytest
 
-from app.services.price_sync_transaction import apply_price_sync_transaction
+from app.services.prices.price_sync_transaction import apply_price_sync_transaction
 
 
 def _transaction_context():

@@ -10,8 +10,8 @@ from app.models.economic_calendar import (
     RollingEconomicCalendar,
 )
 from app.models.market import EconomicEvent
-from app.services.database_calendar_reader import database_calendar_reader
-from app.services.economic_event_identity import (
+from app.services.calendar_sync.database_calendar_reader import database_calendar_reader
+from app.services.economic_calendar.economic_event_identity import (
     canonical_istanbul_iso,
     economic_occurrence_key,
     economic_provider_key,

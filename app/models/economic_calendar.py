@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.models.market import EconomicEvent
-from app.services.economic_event_identity import (
+from app.services.economic_calendar.economic_event_identity import (
     economic_occurrence_key,
     economic_provider_key,
 )

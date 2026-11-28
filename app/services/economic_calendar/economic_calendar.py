@@ -21,7 +21,7 @@ from app.providers.calendar import (
     TuikCalendarProvider,
 )
 from app.providers.calendar.base import CalendarProviderFetchResult
-from app.services.economic_event_identity import (
+from app.services.economic_calendar.economic_event_identity import (
     canonical_istanbul_iso,
     economic_occurrence_key,
     economic_provider_key,

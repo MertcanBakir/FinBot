@@ -1,5 +1,4 @@
 import logging
-import os
 from datetime import date, datetime
 from typing import List, Optional, Tuple
 from uuid import UUID
@@ -22,12 +21,12 @@ from app.repositories.refresh_repository import (
     SyncEarningsEventData,
     SyncEconomicEventData,
 )
-from app.services.database_event_identity import (
+from app.services.calendar_sync.database_event_identity import (
     build_bist_earnings_identity,
     build_economic_event_identity,
     build_nasdaq_earnings_identity,
 )
-from app.services.provider_code_resolver import (
+from app.services.calendar_sync.provider_code_resolver import (
     resolve_bist_provider_code,
     resolve_economic_provider_code,
 )
@@ -79,20 +78,6 @@ def resolve_official_ir_aggregate_status(providers: List[OfficialIrProviderSumma
         return "failed"
 
     return "partial"
-
-
-def resolve_refresh_trigger_type() -> str:
-    """Resolve job trigger type based on GITHUB_EVENT_NAME environment variable.
-
-    Returns:
-    - 'scheduled' if GITHUB_EVENT_NAME == 'schedule'
-    - 'manual' for workflow_dispatch, local runs, or any other trigger
-    """
-    return (
-        "scheduled"
-        if os.environ.get("GITHUB_EVENT_NAME") == "schedule"
-        else "manual"
-    )
 
 
 def sync_earnings_refresh_to_database(

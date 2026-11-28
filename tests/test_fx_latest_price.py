@@ -5,7 +5,7 @@ from uuid import UUID
 import pandas as pd
 
 from app.repositories.fx_latest_price_repository import FxLatestPriceRepository
-from app.services.fx_prices_service import FxPricesService
+from app.services.prices.fx_prices_service import FxPricesService
 
 INSTRUMENT_ID = UUID("20000000-0000-0000-0000-000000000099")
 

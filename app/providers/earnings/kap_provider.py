@@ -70,14 +70,6 @@ def normalize_date_strict(date_str: Optional[str]) -> Optional[str]:
     return None
 
 
-def normalize_date(date_str: Optional[str]) -> Optional[str]:
-    """Compatibility date normalizer."""
-    try:
-        return normalize_date_strict(date_str)
-    except ValueError:
-        return None
-
-
 def normalize_publish_date(pub_date: Optional[Any]) -> Optional[str]:
     """Normalize KAP publishDate to YYYY-MM-DD format (date only, no time)."""
     if not pub_date:
@@ -112,11 +104,6 @@ def normalize_subject(subj: Optional[str]) -> str:
     cleaned = " ".join(subj.strip().split())
     nfkd = unicodedata.normalize("NFKD", cleaned)
     return nfkd.casefold()
-
-
-def get_rolling_coverage(as_of: date) -> Tuple[date, date]:
-    """Get rolling 91-calendar-day coverage window [as_of, as_of + 90 days] inclusive."""
-    return as_of, as_of + timedelta(days=90)
 
 
 def extract_fiscal_period_from_row(tr: Any, cell_texts: List[str]) -> Optional[FiscalPeriod]:

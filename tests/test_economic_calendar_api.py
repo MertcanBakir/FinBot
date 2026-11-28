@@ -32,7 +32,7 @@ def _build_test_calendar(coverage_start="2026-08-17", warnings=None) -> RollingE
     )
 
 def test_api_missing_cache_returns_503():
-    with patch("app.services.economic_calendar_state_store.economic_calendar_state_store.load", return_value=None):
+    with patch("app.services.economic_calendar.economic_calendar_state_store.economic_calendar_state_store.load", return_value=None):
         for path in [
             "/api/economic-calendar/today",
             "/api/economic-calendar/week",
@@ -45,8 +45,8 @@ def test_api_missing_cache_returns_503():
 
 def test_api_today_economic_events():
     cal = _build_test_calendar()
-    with patch("app.services.economic_calendar_state_store.economic_calendar_state_store.load", return_value=cal), \
-         patch("app.services.economic_calendar_state_store.economic_calendar_state_store.is_stale", return_value=False):
+    with patch("app.services.economic_calendar.economic_calendar_state_store.economic_calendar_state_store.load", return_value=cal), \
+         patch("app.services.economic_calendar.economic_calendar_state_store.economic_calendar_state_store.is_stale", return_value=False):
         
         with patch("app.api.market.datetime") as mock_dt:
             tz = ZoneInfo("Europe/Istanbul")
@@ -73,7 +73,7 @@ def test_api_today_outside_coverage_returns_503():
         events=[],
         warnings=[]
     )
-    with patch("app.services.economic_calendar_state_store.economic_calendar_state_store.load", return_value=cal):
+    with patch("app.services.economic_calendar.economic_calendar_state_store.economic_calendar_state_store.load", return_value=cal):
         with patch("app.api.market.datetime") as mock_dt:
             tz = ZoneInfo("Europe/Istanbul")
             mock_dt.now.return_value = datetime(2026, 8, 17, 10, 0, tzinfo=tz)
@@ -84,8 +84,8 @@ def test_api_today_outside_coverage_returns_503():
 
 def test_api_week_partial_overlap_and_no_overlap():
     cal = _build_test_calendar(coverage_start="2026-08-17")
-    with patch("app.services.economic_calendar_state_store.economic_calendar_state_store.load", return_value=cal), \
-         patch("app.services.economic_calendar_state_store.economic_calendar_state_store.is_stale", return_value=False):
+    with patch("app.services.economic_calendar.economic_calendar_state_store.economic_calendar_state_store.load", return_value=cal), \
+         patch("app.services.economic_calendar.economic_calendar_state_store.economic_calendar_state_store.is_stale", return_value=False):
         
         with patch("app.api.market.datetime") as mock_dt:
             tz = ZoneInfo("Europe/Istanbul")
@@ -105,8 +105,8 @@ def test_api_week_partial_overlap_and_no_overlap():
 def test_api_month_partial_overlap():
     # Calendar starts on Aug 17, so Aug 1 - Aug 31 is partially covered
     cal = _build_test_calendar(coverage_start="2026-08-17")
-    with patch("app.services.economic_calendar_state_store.economic_calendar_state_store.load", return_value=cal), \
-         patch("app.services.economic_calendar_state_store.economic_calendar_state_store.is_stale", return_value=False):
+    with patch("app.services.economic_calendar.economic_calendar_state_store.economic_calendar_state_store.load", return_value=cal), \
+         patch("app.services.economic_calendar.economic_calendar_state_store.economic_calendar_state_store.is_stale", return_value=False):
         
         with patch("app.api.market.datetime") as mock_dt:
             tz = ZoneInfo("Europe/Istanbul")
@@ -121,8 +121,8 @@ def test_api_month_partial_overlap():
 
 def test_api_range_boundary_validations():
     cal = _build_test_calendar(coverage_start="2026-08-17")
-    with patch("app.services.economic_calendar_state_store.economic_calendar_state_store.load", return_value=cal), \
-         patch("app.services.economic_calendar_state_store.economic_calendar_state_store.is_stale", return_value=False):
+    with patch("app.services.economic_calendar.economic_calendar_state_store.economic_calendar_state_store.load", return_value=cal), \
+         patch("app.services.economic_calendar.economic_calendar_state_store.economic_calendar_state_store.is_stale", return_value=False):
         
         # Exact 91 days inclusive (Aug 17 + 90 days = Nov 15) -> 200 OK
         res1 = client.get("/api/economic-calendar?start_date=2026-08-17&end_date=2026-11-15")
@@ -140,8 +140,8 @@ def test_api_range_boundary_validations():
 def test_api_warnings_are_deduplicated_across_endpoints():
     warn_text = "Minor provider telemetry latency"
     cal = _build_test_calendar(coverage_start="2026-08-17", warnings=[warn_text, warn_text])
-    with patch("app.services.economic_calendar_state_store.economic_calendar_state_store.load", return_value=cal), \
-         patch("app.services.economic_calendar_state_store.economic_calendar_state_store.is_stale", return_value=False):
+    with patch("app.services.economic_calendar.economic_calendar_state_store.economic_calendar_state_store.load", return_value=cal), \
+         patch("app.services.economic_calendar.economic_calendar_state_store.economic_calendar_state_store.is_stale", return_value=False):
         
         with patch("app.api.market.datetime") as mock_dt:
             tz = ZoneInfo("Europe/Istanbul")

@@ -18,12 +18,15 @@ from app.providers.tefas.tefas_price_provider import (
     TefasPriceProvider,
 )
 from app.repositories.tefas_latest_prices_repository import TefasLatestPricesRepository
-from app.services.tefas_prices_report import (
+from app.services.prices.tefas_prices_report import (
     format_tefas_prices_email_html,
     format_tefas_prices_email_text,
     format_tefas_prices_subject,
 )
-from app.services.tefas_prices_service import TefasPricesService, plan_price_upserts
+from app.services.prices.tefas_prices_service import (
+    TefasPricesService,
+    plan_price_upserts,
+)
 
 CURRENT_DATE = date(2026, 8, 24)   # Monday
 PREVIOUS_DATE = date(2026, 8, 21)  # Friday
@@ -1920,7 +1923,7 @@ def test_no_hardcoded_funds_exclusion_list():
     import app.jobs.tefas_latest_prices_job as tpj
     import app.models.tefas_prices as tpm
     import app.repositories.tefas_latest_prices_repository as tpr
-    import app.services.tefas_prices_service as tps
+    import app.services.prices.tefas_prices_service as tps
 
     sources = [
         inspect.getsource(tps),
@@ -1941,7 +1944,7 @@ def test_no_is_selectable_in_tefas_source_files():
     import app.jobs.tefas_latest_prices_job as tpj
     import app.models.tefas_prices as tpm
     import app.repositories.tefas_latest_prices_repository as tpr
-    import app.services.tefas_prices_service as tps
+    import app.services.prices.tefas_prices_service as tps
 
     sources = [
         inspect.getsource(tps),
@@ -2300,7 +2303,7 @@ def test_dry_run_and_apply_produce_identical_disappearance_skip_decision():
 
 def test_reports_format_identity_invalid_and_disappearance_skip():
     """Plain-text and HTML email reports properly format catalog identity invalid count and skip explanation."""
-    from app.services.tefas_prices_report import (
+    from app.services.prices.tefas_prices_report import (
         format_tefas_prices_email_html,
         format_tefas_prices_email_text,
     )

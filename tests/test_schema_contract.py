@@ -6,6 +6,7 @@ from unittest.mock import MagicMock
 from uuid import uuid4
 
 from app.models.job_tracking import (
+    ExecutionPlatform,
     JobRunContext,
     JobRunOutcome,
     JobRunSpecification,
@@ -33,7 +34,7 @@ def test_schema_contract_refresh_runs_columns():
         "provider_id",
         "scope",
         "trigger_type",
-        "target_year",
+        "execution_platform",
         "started_at",
         "finished_at",
         "coverage_start",
@@ -277,3 +278,12 @@ def test_secret_sanitization_recursive():
     assert "[REDACTED]" in cleaned["nested"]["list_items"][0]
     assert cleaned["nested"]["list_items"][1] == "normal_item"
     assert cleaned["safe_counter"] == 42
+
+
+def test_execution_platform_migration_and_edge_writer():
+    migration = (MIGRATIONS_DIR / "20261128141754_refresh_run_execution_platform.sql").read_text()
+    assert "DROP COLUMN target_year" in migration
+    assert set(get_args(ExecutionPlatform)) == set(
+        re.findall(r"'([^']+)'", migration.split("refresh_runs_execution_platform_check")[1].split(");")[0])
+    )
+    assert "'supabase_edge'" in migration.split("CREATE OR REPLACE FUNCTION public.notification_worker_start_tracking")[1]

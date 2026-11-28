@@ -14,7 +14,6 @@ from app.providers.nasdaq.yahoo_nasdaq_provider import (
     YahooNasdaqPriceFetchError,
     YahooNasdaqPriceProvider,
 )
-from app.services.email_service import EmailService
 from app.services.job_tracking.adapters.nasdaq_adapter import (
     NasdaqPricesResultAdapter,
 )
@@ -23,7 +22,8 @@ from app.services.job_tracking.notification.renderer import (
     NasdaqPricesEmailRenderer,
 )
 from app.services.job_tracking.runner import TrackedJobRunner
-from app.services.nasdaq_prices_service import (
+from app.services.notifications.email_service import EmailService
+from app.services.prices.nasdaq_prices_service import (
     NasdaqPricesService,
 )
 from app.use_cases.prices.nasdaq_price import (

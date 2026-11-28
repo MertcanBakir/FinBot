@@ -21,7 +21,6 @@ from app.repositories.job_tracking_repository import (
     sanitize_recursive,
     sanitize_tracking_error,
 )
-from app.services.email_service import EmailService
 from app.services.job_tracking.adapters.base import JobResultAdapter
 from app.services.job_tracking.notification.policy import (
     JobNotificationRule,
@@ -29,6 +28,7 @@ from app.services.job_tracking.notification.policy import (
     NotificationPolicy,
 )
 from app.services.job_tracking.notification.renderer import JobEmailRenderer
+from app.services.notifications.email_service import EmailService
 
 logger = logging.getLogger(__name__)
 
@@ -59,6 +59,7 @@ def build_job_run_context(
     return JobRunContext(
         started_at=now_utc,
         trigger_type=trigger_type,
+        execution_platform="github_actions" if os.environ.get("GITHUB_ACTIONS", "").lower() == "true" or os.environ.get("GITHUB_RUN_ID") else "local",
         github_run_id=os.environ.get("GITHUB_RUN_ID"),
         github_run_attempt=run_attempt,
         github_workflow=os.environ.get("GITHUB_WORKFLOW"),

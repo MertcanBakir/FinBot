@@ -10,7 +10,7 @@ from app.models.tefas_prices import (
     TefasDbInstrument,
     TefasPriceSyncItem,
 )
-from app.services.tefas_prices_service import plan_price_upserts
+from app.services.prices.tefas_prices_service import plan_price_upserts
 
 
 class TefasLatestPricesRepository:

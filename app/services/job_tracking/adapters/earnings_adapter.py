@@ -9,7 +9,9 @@ from app.models.job_tracking import (
     TerminalJobStatus,
 )
 from app.repositories.job_tracking_repository import sanitize_tracking_error
-from app.services.database_refresh_sync import resolve_official_ir_aggregate_status
+from app.services.calendar_sync.database_refresh_sync import (
+    resolve_official_ir_aggregate_status,
+)
 from app.services.job_tracking.adapters.base import JobResultAdapter
 
 

@@ -7,7 +7,7 @@ from app.models.earnings import (
     KapSymbolEarningsStatus,
     Nasdaq100EarningsCalendar,
 )
-from app.services.database_calendar_reader import database_calendar_reader
+from app.services.calendar_sync.database_calendar_reader import database_calendar_reader
 
 logger = logging.getLogger(__name__)
 

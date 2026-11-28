@@ -75,7 +75,7 @@ async def test_nasdaq100_whitelist_enforcement():
     from unittest.mock import AsyncMock
 
     from app.models.earnings import NasdaqEarningsEvent
-    from app.services.nasdaq100_earnings import Nasdaq100EarningsService
+    from app.services.earnings.nasdaq100_earnings import Nasdaq100EarningsService
 
     provider = YahooEarningsProvider()
     service = Nasdaq100EarningsService(provider=provider)

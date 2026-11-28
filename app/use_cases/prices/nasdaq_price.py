@@ -16,14 +16,14 @@ from app.providers.nasdaq.yahoo_nasdaq_provider import (
 from app.repositories.nasdaq_latest_prices_repository import (
     NasdaqLatestPricesRepository,
 )
-from app.services.nasdaq_prices_service import (
+from app.services.prices.nasdaq_prices_service import (
     COMPLETENESS_THRESHOLD,
     NasdaqPricesService,
     compute_nasdaq_catalog_fingerprint,
     plan_nasdaq_price_upserts,
     validate_nasdaq_catalog,
 )
-from app.services.price_sync_transaction import apply_price_sync_transaction
+from app.services.prices.price_sync_transaction import apply_price_sync_transaction
 
 logger = logging.getLogger(__name__)
 

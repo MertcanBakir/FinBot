@@ -6,8 +6,8 @@ from uuid import uuid4
 import pytest
 
 from app.jobs.push_notifications_worker import main, process_one
-from app.services.expo_push import ExpoPush
-from app.services.push_notifications import plan
+from app.services.notifications.expo_push import ExpoPush
+from app.services.notifications.push_notifications import plan
 
 
 def preferences(**changes):

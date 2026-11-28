@@ -5,7 +5,9 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, HTTPException, Query
 
 from app.core.config import settings
-from app.services.economic_calendar_state_store import economic_calendar_state_store
+from app.services.economic_calendar.economic_calendar_state_store import (
+    economic_calendar_state_store,
+)
 
 router = APIRouter(prefix="/api", tags=["Economic Calendar"])
 

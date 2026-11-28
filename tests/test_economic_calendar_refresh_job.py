@@ -18,7 +18,7 @@ from app.models.economic_calendar_refresh import (
     EconomicProviderRefreshOutcome,
 )
 from app.models.market import EconomicEvent
-from app.services.economic_event_identity import economic_provider_key
+from app.services.economic_calendar.economic_event_identity import economic_provider_key
 from tests.conftest import create_mock_db_connection
 from tests.state_store_fakes import MemoryEconomicCalendarStateStore
 

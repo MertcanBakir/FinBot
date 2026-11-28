@@ -45,6 +45,7 @@ SyncAction = Literal[
 ]
 
 TriggerType = Literal["scheduled", "manual"]
+ExecutionPlatform = Literal["github_actions", "aws_lambda", "supabase_edge", "local"]
 
 OperationType = Literal[
     "prices_sync",
@@ -92,6 +93,7 @@ class JobRunContext(BaseModel):
 
     started_at: datetime
     trigger_type: TriggerType = "scheduled"
+    execution_platform: ExecutionPlatform = "local"
     github_run_id: Optional[str] = None
     github_run_attempt: Optional[int] = Field(default=None, gt=0)
     github_workflow: Optional[str] = None

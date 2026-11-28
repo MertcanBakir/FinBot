@@ -23,7 +23,7 @@ from app.providers.crypto.binance_price_provider import (
 from app.repositories.crypto_latest_prices_repository import (
     CryptoLatestPricesRepository,
 )
-from app.services.crypto_prices_service import (
+from app.services.prices.crypto_prices_service import (
     CryptoPricesService,
     compute_crypto_catalog_fingerprint,
     plan_crypto_price_upserts,

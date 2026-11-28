@@ -14,9 +14,9 @@ def test_health_check_endpoint():
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
 
-@patch("app.services.economic_calendar_state_store.economic_calendar_state_store.load")
-@patch("app.services.economic_calendar_state_store.economic_calendar_state_store.events_between")
-@patch("app.services.email_service.EmailService.send_email")
+@patch("app.services.economic_calendar.economic_calendar_state_store.economic_calendar_state_store.load")
+@patch("app.services.economic_calendar.economic_calendar_state_store.economic_calendar_state_store.events_between")
+@patch("app.services.notifications.email_service.EmailService.send_email")
 def test_get_economic_calendar_endpoint_does_not_send_email_and_no_importance_field(mock_send_email, mock_events_between, mock_load):
     from app.models.economic_calendar import (
         EconomicProviderResult,
@@ -61,7 +61,7 @@ def test_get_economic_calendar_endpoint_does_not_send_email_and_no_importance_fi
         # MUST NOT call email service
         mock_send_email.assert_not_called()
 
-@patch("app.services.economic_calendar_state_store.economic_calendar_state_store.load", return_value=None)
+@patch("app.services.economic_calendar.economic_calendar_state_store.economic_calendar_state_store.load", return_value=None)
 def test_economic_calendar_api_returns_503_when_cache_missing(mock_load):
     response = client.get("/api/economic-calendar/today")
     assert response.status_code == 503

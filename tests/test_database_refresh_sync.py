@@ -31,21 +31,18 @@ from app.models.economic_calendar_refresh import (
     EconomicProviderRefreshOutcome,
 )
 from app.models.market import EconomicEvent
-from app.repositories.refresh_repository import (
-    RefreshRepository,
-    RefreshRunData,
-)
-from app.services.database_refresh_sync import (
+from app.repositories.refresh_repository import RefreshRepository
+from app.services.calendar_sync.database_refresh_sync import (
     sync_earnings_refresh_to_database,
     sync_economic_refresh_to_database,
 )
-from app.services.earnings_refresh_report import (
+from app.services.earnings.earnings_refresh_report import (
     build_earnings_refresh_email_view,
     collect_earnings_refresh_alerts,
     format_earnings_refresh_email_text,
     format_earnings_refresh_subject,
 )
-from app.services.economic_calendar_refresh_report import (
+from app.services.economic_calendar.economic_calendar_refresh_report import (
     _collect_unique_warnings,
     format_economic_calendar_refresh_email_html,
     format_economic_calendar_refresh_email_text,
@@ -64,7 +61,7 @@ def mock_db_env(monkeypatch):
     mock_conn.cursor.return_value.__enter__.return_value = cursor
     mock_conn.transaction.return_value.__enter__.return_value = mock_conn
 
-    monkeypatch.setattr("app.services.database_refresh_sync.get_db_connection", MagicMock(return_value=mock_conn))
+    monkeypatch.setattr("app.services.calendar_sync.database_refresh_sync.get_db_connection", MagicMock(return_value=mock_conn))
     mock_conn.__enter__.return_value = mock_conn
 
     providers = {
@@ -87,8 +84,6 @@ def mock_db_env(monkeypatch):
 
     monkeypatch.setattr("app.repositories.refresh_repository.RefreshRepository.get_provider_id_map", lambda conn: providers)
     monkeypatch.setattr("app.repositories.refresh_repository.RefreshRepository.get_instrument_id_map", lambda conn: instruments)
-    monkeypatch.setattr("app.repositories.refresh_repository.RefreshRepository.insert_refresh_run", lambda conn, data: uuid4())
-    monkeypatch.setattr("app.repositories.refresh_repository.RefreshRepository.insert_provider_run_results", lambda conn, rid, results: len(results))
     monkeypatch.setattr("app.repositories.refresh_repository.RefreshRepository.upsert_earnings_events", lambda conn, rid, evs, imap, pmap: len(evs))
     monkeypatch.setattr("app.repositories.refresh_repository.RefreshRepository.deactivate_missing_earnings_events", lambda conn, rid, m, s, e, keys: 0)
     monkeypatch.setattr("app.repositories.refresh_repository.RefreshRepository.upsert_economic_events", lambda conn, rid, evs, pmap: len(evs))
@@ -178,7 +173,7 @@ def test_sync_earnings_refresh_skipped_when_not_configured(monkeypatch):
     monkeypatch.setattr(settings, "SUPABASE_DATABASE_URL", None)
 
     mock_connect = MagicMock()
-    monkeypatch.setattr("app.services.database_refresh_sync.get_db_connection", mock_connect)
+    monkeypatch.setattr("app.services.calendar_sync.database_refresh_sync.get_db_connection", mock_connect)
 
     result = EarningsRefreshJobResult(
         started_at="2026-08-18T05:00:00+00:00",
@@ -285,7 +280,7 @@ def test_sync_economic_refresh_skipped_on_dry_run(monkeypatch):
     monkeypatch.setattr(settings, "SUPABASE_DATABASE_URL", "postgresql://user:pass@host:6543/db")
 
     mock_connect = MagicMock()
-    monkeypatch.setattr("app.services.database_refresh_sync.get_db_connection", mock_connect)
+    monkeypatch.setattr("app.services.calendar_sync.database_refresh_sync.get_db_connection", mock_connect)
 
     result = EconomicCalendarRefreshJobResult(
         generated_at="2026-08-18T04:30:00+03:00",
@@ -456,9 +451,9 @@ def test_scoped_inactive_rules_economic(mock_db_env):
         assert mock_deact.call_count == 1
 
 
-def test_repository_parameterized_queries_and_no_destructive_sql(mock_db_env):
+def test_repository_parameterized_queries_and_no_destructive_sql():
     """Verify repository queries use parameter placeholders (%s) and never use DELETE or TRUNCATE."""
-    conn = mock_db_env
+    conn = MagicMock()
     cursor = conn.cursor.return_value.__enter__.return_value
 
     executed_sql = []
@@ -468,14 +463,15 @@ def test_repository_parameterized_queries_and_no_destructive_sql(mock_db_env):
     cursor.executemany.side_effect = track_exec
     cursor.fetchone.return_value = (str(uuid4()),)
 
-    run_id = RefreshRepository.insert_refresh_run(
+    RefreshRepository.deactivate_missing_earnings_events(
         conn,
-        RefreshRunData(
-            job_name="test_job", started_at=datetime.now(), status="success",
-            fresh_event_count=0, final_event_count=0
-        )
+        refresh_run_id=uuid4(),
+        market="BIST100",
+        coverage_start=date(2026, 8, 18),
+        coverage_end=date(2026, 11, 16),
+        active_identity_keys={"key1"},
     )
-    assert run_id is not None
+    assert len(executed_sql) == 1
 
     for sql in executed_sql:
         upper = sql.upper()
@@ -558,7 +554,7 @@ def test_assertion_error_is_reraised_during_db_sync(monkeypatch):
     def raise_assertion(*args, **kwargs):
         raise AssertionError("Real PostgreSQL access is forbidden during tests.")
 
-    monkeypatch.setattr("app.services.database_refresh_sync.get_db_connection", raise_assertion)
+    monkeypatch.setattr("app.services.calendar_sync.database_refresh_sync.get_db_connection", raise_assertion)
 
     earn_res = EarningsRefreshJobResult(
         started_at="2026-08-18T05:00:00+00:00", finished_at="2026-08-18T05:01:00+00:00",
@@ -716,29 +712,11 @@ def test_email_view_retained_on_db_success_or_skipped():
         assert "FinBot Günlük Ekonomik Takvim Raporu — Başarılı" in format_economic_calendar_refresh_email_text(econ_res)
 
 
-@pytest.mark.parametrize(
-    "env_val,expected",
-    [
-        ("schedule", "scheduled"),
-        ("workflow_dispatch", "manual"),
-        (None, "manual"),
-    ],
-)
-def test_resolve_refresh_trigger_type(monkeypatch, env_val, expected):
-    """Verify resolve_refresh_trigger_type correctly identifies schedule vs manual triggers."""
-    from app.services.database_refresh_sync import resolve_refresh_trigger_type
-
-    if env_val is None:
-        monkeypatch.delenv("GITHUB_EVENT_NAME", raising=False)
-    else:
-        monkeypatch.setenv("GITHUB_EVENT_NAME", env_val)
-
-    assert resolve_refresh_trigger_type() == expected
-
-
 def test_resolve_official_ir_aggregate_status_decision_matrix():
     """Verify resolve_official_ir_aggregate_status covers all required aggregate decision states."""
-    from app.services.database_refresh_sync import resolve_official_ir_aggregate_status
+    from app.services.calendar_sync.database_refresh_sync import (
+        resolve_official_ir_aggregate_status,
+    )
 
     # 1. Empty provider list -> failed
     assert resolve_official_ir_aggregate_status([]) == "failed"
@@ -817,93 +795,87 @@ def test_deactivation_audit_fields_sql():
 
 def test_kap_and_official_ir_warning_separation(mock_db_env):
     """Verify KAP provider result only contains KAP warnings and does not inherit MAVI Official IR errors."""
-    recorded_runs = []
-    recorded_prov_results = []
-
-    with patch("app.repositories.refresh_repository.RefreshRepository.insert_refresh_run", side_effect=lambda c, d: (recorded_runs.append(d), uuid4())[1]), \
-         patch("app.repositories.refresh_repository.RefreshRepository.insert_provider_run_results", side_effect=lambda c, r, res: (recorded_prov_results.extend(res), len(res))[1]):
-
-        earn_res = EarningsRefreshJobResult(
-            started_at="2026-08-18T05:00:00+00:00",
-            finished_at="2026-08-18T05:01:00+00:00",
-            duration_seconds=60.0,
+    earn_res = EarningsRefreshJobResult(
+        started_at="2026-08-18T05:00:00+00:00",
+        finished_at="2026-08-18T05:01:00+00:00",
+        duration_seconds=60.0,
+        coverage_start="2026-08-18",
+        coverage_end="2026-11-17",
+        overall_status="partial",
+        bist=MarketRefreshOutcome(
+            market="BIST100",
+            outcome_status="partial",
+            fetch_status="partial",
+            sync_action="merged_and_updated",
             coverage_start="2026-08-18",
             coverage_end="2026-11-17",
-            overall_status="partial",
-            bist=MarketRefreshOutcome(
-                market="BIST100",
-                outcome_status="partial",
-                fetch_status="partial",
-                sync_action="merged_and_updated",
-                coverage_start="2026-08-18",
-                coverage_end="2026-11-17",
-                warnings=["MAVI: HTTP 404 Client Error: Not Found"],
-                official_ir_summary=OfficialIrRefreshSummary(
-                    kap_fetch_status="success",
-                    kap_fetched_event_count=4,
-                    ir_fetched_event_count=0,
-                    kap_warnings=[],  # KAP had zero warnings
-                    providers=[
-                        OfficialIrProviderSummary(
-                            symbol="MAVI",
-                            source_provider="MAVI Investor Relations",
-                            status="failed",
-                            warnings=["MAVI: HTTP 404 Client Error: Not Found", "MAVI: HTTP 404 Client Error: Not Found"],  # Duplicate warning
-                        )
-                    ],
-                ),
+            warnings=["MAVI: HTTP 404 Client Error: Not Found"],
+            official_ir_summary=OfficialIrRefreshSummary(
+                kap_fetch_status="success",
+                kap_fetched_event_count=4,
+                ir_fetched_event_count=0,
+                kap_warnings=[],  # KAP had zero warnings
+                providers=[
+                    OfficialIrProviderSummary(
+                        symbol="MAVI",
+                        source_provider="MAVI Investor Relations",
+                        status="failed",
+                        warnings=["MAVI: HTTP 404 Client Error: Not Found", "MAVI: HTTP 404 Client Error: Not Found"],  # Duplicate warning
+                    )
+                ],
             ),
-            nasdaq=MarketRefreshOutcome(
-                market="NASDAQ100",
-                outcome_status="success",
-                fetch_status="success",
-                sync_action="replaced",
-                coverage_start="2026-08-18",
-                coverage_end="2026-11-17",
-            ),
-        )
-
-        final_bist = Bist100EarningsCalendar(
-            generated_at="2026-08-18T05:00:00",
+        ),
+        nasdaq=MarketRefreshOutcome(
+            market="NASDAQ100",
+            outcome_status="success",
+            fetch_status="success",
+            sync_action="replaced",
             coverage_start="2026-08-18",
             coverage_end="2026-11-17",
-            status="partial",
-            provider_status="partial",
-            events=[],
-        )
+        ),
+    )
 
-        status, error = sync_earnings_refresh_to_database(earn_res, final_bist, None, refresh_run_id=uuid4())
-        assert status == "success"
-        assert error is None
+    final_bist = Bist100EarningsCalendar(
+        generated_at="2026-08-18T05:00:00",
+        coverage_start="2026-08-18",
+        coverage_end="2026-11-17",
+        status="partial",
+        provider_status="partial",
+        events=[],
+    )
 
-        # Verify provider outcome generation via EarningsRefreshResultAdapter
-        from app.services.job_tracking.adapters.earnings_adapter import (
-            EarningsRefreshResultAdapter,
-        )
-        adapter = EarningsRefreshResultAdapter()
-        outcome = adapter.to_outcome(earn_res)
+    status, error = sync_earnings_refresh_to_database(earn_res, final_bist, None, refresh_run_id=uuid4())
+    assert status == "success"
+    assert error is None
 
-        # 1. Top-level outcome must retain the operational warning
-        assert "MAVI: HTTP 404 Client Error: Not Found" in outcome.warnings
+    # Verify provider outcome generation via EarningsRefreshResultAdapter
+    from app.services.job_tracking.adapters.earnings_adapter import (
+        EarningsRefreshResultAdapter,
+    )
+    adapter = EarningsRefreshResultAdapter()
+    outcome = adapter.to_outcome(earn_res)
 
-        # 2. Exactly 3 provider results must be produced
-        assert len(outcome.provider_outcomes) == 3
+    # 1. Top-level outcome must retain the operational warning
+    assert "MAVI: HTTP 404 Client Error: Not Found" in outcome.warnings
 
-        # 3. Provider results verified with exact provider codes
-        kap_prov = next(p for p in outcome.provider_outcomes if p.provider_code == "KAP")
-        assert kap_prov.scope == "BIST100"
-        assert kap_prov.fresh_event_count == 4
-        assert kap_prov.warnings == []  # KAP has zero warnings
+    # 2. Exactly 3 provider results must be produced
+    assert len(outcome.provider_outcomes) == 3
 
-        ir_prov = next(p for p in outcome.provider_outcomes if p.provider_code == "OFFICIAL_IR")
-        assert ir_prov.scope == "BIST100"
-        assert ir_prov.fresh_event_count == 0
-        assert ir_prov.status == "failed"
-        assert ir_prov.warnings == ["MAVI: HTTP 404 Client Error: Not Found"]  # Deduplicated
+    # 3. Provider results verified with exact provider codes
+    kap_prov = next(p for p in outcome.provider_outcomes if p.provider_code == "KAP")
+    assert kap_prov.scope == "BIST100"
+    assert kap_prov.fresh_event_count == 4
+    assert kap_prov.warnings == []  # KAP has zero warnings
 
-        yahoo_prov = next(p for p in outcome.provider_outcomes if p.provider_code == "YAHOO_FINANCE")
-        assert yahoo_prov.scope == "NASDAQ100"
-        assert yahoo_prov.warnings == []
+    ir_prov = next(p for p in outcome.provider_outcomes if p.provider_code == "OFFICIAL_IR")
+    assert ir_prov.scope == "BIST100"
+    assert ir_prov.fresh_event_count == 0
+    assert ir_prov.status == "failed"
+    assert ir_prov.warnings == ["MAVI: HTTP 404 Client Error: Not Found"]  # Deduplicated
+
+    yahoo_prov = next(p for p in outcome.provider_outcomes if p.provider_code == "YAHOO_FINANCE")
+    assert yahoo_prov.scope == "NASDAQ100"
+    assert yahoo_prov.warnings == []
 
 
 def test_no_official_ir_summary_fallback_does_not_attribute_bist_warnings_to_kap(mock_db_env):

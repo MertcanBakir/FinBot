@@ -43,23 +43,7 @@ class DatabaseCalendarReader:
 
     @staticmethod
     def _latest_state(conn: Connection, job_name: str) -> Optional[_RefreshState]:
-        query = """
-            SELECT
-              COALESCE(finished_at, started_at),
-              coverage_start,
-              coverage_end,
-              status
-            FROM refresh_runs
-            WHERE job_name = %s
-              AND coverage_start IS NOT NULL
-              AND coverage_end IS NOT NULL
-              AND status IN ('success', 'partial')
-            ORDER BY COALESCE(finished_at, started_at) DESC
-            LIMIT 1;
-        """
-        with conn.cursor() as cur:
-            cur.execute(query, (job_name,))
-            row = cur.fetchone()
+        row = RefreshRepository.get_latest_refresh_state(conn, job_name)
         if not row:
             return None
         return _RefreshState(
@@ -81,24 +65,7 @@ class DatabaseCalendarReader:
                 state = self._latest_state(conn, JOB_NAME_EARNINGS_REFRESH)
                 if state is None:
                     return None
-                query = """
-                    SELECT
-                      i.symbol, i.company_name, ee.fiscal_year, ee.fiscal_period,
-                      ee.earnings_date, ee.period_start, ee.period_end,
-                      ee.publish_date, ee.date_type, p.code, ee.source_provider,
-                      ee.source_type, ee.source_event_id, ee.disclosure_index,
-                      ee.source_url
-                    FROM earnings_events ee
-                    JOIN instruments i ON i.id = ee.instrument_id
-                    LEFT JOIN data_providers p ON p.id = ee.provider_id
-                    WHERE ee.market = 'BIST100'
-                      AND ee.is_active = true
-                      AND ee.earnings_date BETWEEN %s AND %s
-                    ORDER BY ee.earnings_date, i.symbol;
-                """
-                with conn.cursor() as cur:
-                    cur.execute(query, (state.coverage_start, state.coverage_end))
-                    rows = cur.fetchall()
+                rows = RefreshRepository.get_bist_earnings_rows(conn, state.coverage_start, state.coverage_end)
 
             events = []
             for row in rows:
@@ -145,18 +112,7 @@ class DatabaseCalendarReader:
                 state = self._latest_state(conn, JOB_NAME_EARNINGS_REFRESH)
                 if state is None:
                     return None
-                query = """
-                    SELECT i.symbol, i.company_name, ee.earnings_date, ee.session
-                    FROM earnings_events ee
-                    JOIN instruments i ON i.id = ee.instrument_id
-                    WHERE ee.market = 'NASDAQ100'
-                      AND ee.is_active = true
-                      AND ee.earnings_date BETWEEN %s AND %s
-                    ORDER BY ee.earnings_date, i.symbol;
-                """
-                with conn.cursor() as cur:
-                    cur.execute(query, (state.coverage_start, state.coverage_end))
-                    rows = cur.fetchall()
+                rows = RefreshRepository.get_nasdaq_earnings_rows(conn, state.coverage_start, state.coverage_end)
 
             labels = {
                 "pre_market": "Pre-Market",

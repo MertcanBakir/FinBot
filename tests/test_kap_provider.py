@@ -17,12 +17,12 @@ from app.providers.earnings.kap_provider import (
     KapDisclosureEnvelope,
     KapEarningsProvider,
     KapPartitionResult,
-    normalize_date,
+    normalize_date_strict,
     normalize_publish_date,
     normalize_subject,
     parse_kap_financial_calendar_html,
 )
-from app.services.bist100_earnings import Bist100EarningsService
+from app.services.earnings.bist100_earnings import Bist100EarningsService
 
 FIXTURE_DIR = os.path.join(os.path.dirname(__file__), "fixtures", "kap")
 
@@ -37,21 +37,19 @@ def load_fixture_json(filename: str) -> Any:
 
 def test_normalize_date_real_calendar_validation():
     # Valid dates
-    assert normalize_date("10/08/2026") == "2026-08-10"
-    assert normalize_date("10.08.2026") == "2026-08-10"
-    assert normalize_date("2026-08-10") == "2026-08-10"
-    assert normalize_date("29/02/2024") == "2024-02-29"  # Leap year valid
+    assert normalize_date_strict("10/08/2026") == "2026-08-10"
+    assert normalize_date_strict("10.08.2026") == "2026-08-10"
+    assert normalize_date_strict("2026-08-10") == "2026-08-10"
+    assert normalize_date_strict("29/02/2024") == "2024-02-29"  # Leap year valid
 
     # Invalid dates return None or raise ValueError
     with pytest.raises(ValueError):
-        from app.providers.earnings.kap_provider import normalize_date_strict
         normalize_date_strict("31/02/2026")
     with pytest.raises(ValueError):
-        from app.providers.earnings.kap_provider import normalize_date_strict
         normalize_date_strict("31/04/2026")
 
-    assert normalize_date(None) is None
-    assert normalize_date("-") is None
+    assert normalize_date_strict(None) is None
+    assert normalize_date_strict("-") is None
 
 
 def test_normalize_publish_date_date_only():

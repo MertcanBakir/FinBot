@@ -20,11 +20,13 @@ from app.models.earnings import (
 from app.providers.earnings.official_ir.base import BaseOfficialIrProvider
 from app.providers.earnings.official_ir.bimas import BimasIrProvider
 from app.providers.earnings.official_ir.registry import OfficialIrRegistry
-from app.services.bist100_earnings import (
+from app.services.earnings.bist100_earnings import (
     Bist100EarningsService,
 )
-from app.services.calendar_state_store import merge_bist_partial_calendar
-from app.services.earnings_refresh_report import format_earnings_refresh_email
+from app.services.earnings.calendar_state_store import merge_bist_partial_calendar
+from app.services.earnings.earnings_refresh_report import (
+    format_earnings_refresh_email_text,
+)
 from tests.conftest import create_mock_db_connection
 from tests.state_store_fakes import MemoryCalendarStateStore
 
@@ -301,7 +303,7 @@ async def test_job_integration_with_official_ir_carry_forward_and_email_renderin
         assert ir_summary is not None
         assert ir_summary.ir_carried_forward_count == 1
 
-        email_body = format_earnings_refresh_email(job_result)
+        email_body = format_earnings_refresh_email_text(job_result)
         assert "AKSA" in email_body
         assert "Önceki Cache'ten Taşınanlar: AKSA" in email_body or "AKSA: Parser hatası" in email_body
         # Check that the provider warning appears exactly once in the email body
