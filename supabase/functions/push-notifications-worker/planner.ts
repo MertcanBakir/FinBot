@@ -200,8 +200,8 @@ export async function planNotifications(input: {
     }
     if (kind === "daily_portfolio") {
       const turkeyDay = localDateInTimeZone(now, "Europe/Istanbul");
-      scheduled = localWallClockToUtc(turkeyDay, "Europe/Istanbul", 0, 0);
-      expires = new Date(scheduled.getTime() + 30 * minute);
+      scheduled = localWallClockToUtc(turkeyDay, "Europe/Istanbul", 0, 30);
+      expires = localWallClockToUtc(turkeyDay, "Europe/Istanbul", 2, 0);
     }
     if (scheduled <= now && now < expires) {
       notices.push({
