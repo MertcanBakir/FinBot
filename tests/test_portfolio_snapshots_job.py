@@ -248,7 +248,7 @@ def test_cli_routes_through_tracking_with_explicit_date_and_no_email(monkeypatch
         email_service=MagicMock(), db_connection_factory=factory,
     )
     assert result.snapshot_date == date(2026, 11, 20)
-    assert runner.run.call_args.kwargs == {"dry_run": True, "no_email": True}
+    assert runner.run.call_args.kwargs == {"dry_run": True, "no_email": True, "context": None}
     assert tracking.call_args.kwargs["db_connection_factory"] is factory
 
 
