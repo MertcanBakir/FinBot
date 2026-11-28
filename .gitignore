@@ -27,6 +27,9 @@ coverage.xml
 htmlcov/
 supabase/.branches/
 
+# Local Lambda deployment archives are built per release, not committed.
+/finbot-portfolio-snapshots-lambda.zip
+
 # IDE / OS
 .DS_Store
 .vscode/

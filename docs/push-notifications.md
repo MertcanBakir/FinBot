@@ -21,7 +21,7 @@ General and watchlist reminders also work without a portfolio.
 | `watchlist_earnings` | 14:30 | Watchlist digest, excluding held names when `earnings_midday` is enabled; expires at 23:59 |
 | `earnings_tomorrow` | 20:00 | Tomorrow's catalog-wide digest, only when nonempty; expires at 23:59 |
 | `economic_reminder` | 180, 60, 15 minutes before event | Each slot expires five minutes later, always before event; no backlog |
-| `daily_portfolio` | 00:00 Europe/Istanbul | Previous Turkish calendar day; expires at 00:30 Turkey time |
+| `daily_portfolio` | After the previous-day snapshot job finishes, from 00:30 Europe/Istanbul | Previous Turkish calendar day; expires at 02:00 Turkey time |
 
 Default timezone is `Europe/Istanbul`. The preference timezone controls morning
 and midday clock times and calendar dates. Daily portfolio valuation stays tied
@@ -170,15 +170,20 @@ its notification preference is a separate task; it cannot currently send.
 
 ## Daily portfolio calculation
 
-At Turkish midnight, preparation reads yesterday's completed chart snapshot.
+After the daily portfolio snapshot job finishes, preparation reads yesterday's
+completed chart snapshot. The worker checks a completed AWS Lambda job run in
+`jobs.refresh_runs` with the matching snapshot date and successful or partial
+status. A partial job permits only portfolios with valid snapshots; failed,
+running and dry-run jobs never unlock the monetary notice.
 The production chart scheduler captures current-day snapshots every hour at :55.
 The current builder rejects historical dates, so the notification worker never
 calls it for yesterday. Existing financial jobs and SQL functions stay unchanged.
 Two consecutive same-currency, complete, calculation-version-2 snapshots are
 required. Missing/partial/stale valuation produces no monetary push; it is never
-replaced with zero or an estimated gain. Preparation can retry until 00:30 when
-the necessary completed captures become available. First-day portfolios lacking
-a previous snapshot get no daily comparison.
+replaced with zero or an estimated gain. First-day portfolios lacking
+a previous snapshot get no daily comparison. The worker retries preparation
+every five minutes from 00:30 until 02:00 Turkey time; a snapshot job that
+finishes after 02:00 does not send a late monetary notice.
 
 ```text
 daily P&L = current absolute_pnl_base - previous absolute_pnl_base

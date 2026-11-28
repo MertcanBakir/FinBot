@@ -663,7 +663,7 @@ def test_midnight_builds_real_cash_snapshots_and_deposit_is_not_profit(db):
     conn, dsn, a, b, project = db
     register(conn, a, project)
     local = datetime.now(ZoneInfo("Europe/Istanbul")).replace(
-        hour=0, minute=0, second=0, microsecond=0
+        hour=0, minute=35, second=0, microsecond=0
     )
     now = local.astimezone(timezone.utc)
     portfolio = conn.execute(
@@ -695,6 +695,46 @@ def test_midnight_builds_real_cash_snapshots_and_deposit_is_not_profit(db):
             (portfolio, local.date() - timedelta(days=1)),
         )
     repo = repository(dsn, project)
+    repo.prepare(now)
+    assert conn.execute(
+        "SELECT count(*) AS n FROM notifications.outbox WHERE user_id=%s AND kind='daily_portfolio'",
+        (a,),
+    ).fetchone()["n"] == 0
+    run_id = conn.execute(
+        """INSERT INTO jobs.refresh_runs(job_name,operation_type,scope,execution_platform,
+               started_at,status,metrics)
+           VALUES('portfolio_snapshots_job','portfolio_snapshot','PORTFOLIO','aws_lambda',
+               %s,'running',%s) RETURNING id""",
+        (now - timedelta(minutes=5), Jsonb({"snapshot_date": str(local.date() - timedelta(days=1)), "dry_run": False})),
+    ).fetchone()["id"]
+    repo.prepare(now)
+    assert conn.execute(
+        "SELECT count(*) AS n FROM notifications.outbox WHERE user_id=%s AND kind='daily_portfolio'",
+        (a,),
+    ).fetchone()["n"] == 0
+    conn.execute(
+        "UPDATE jobs.refresh_runs SET status='failed',finished_at=%s WHERE id=%s",
+        (now, run_id),
+    )
+    repo.prepare(now)
+    assert conn.execute(
+        "SELECT count(*) AS n FROM notifications.outbox WHERE user_id=%s AND kind='daily_portfolio'",
+        (a,),
+    ).fetchone()["n"] == 0
+    conn.execute(
+        "UPDATE jobs.refresh_runs SET status='success',metrics=%s WHERE id=%s",
+        (Jsonb({"snapshot_date": str(local.date() - timedelta(days=2)), "dry_run": False}), run_id),
+    )
+    repo.prepare(now)
+    assert conn.execute(
+        "SELECT count(*) AS n FROM notifications.outbox WHERE user_id=%s AND kind='daily_portfolio'",
+        (a,),
+    ).fetchone()["n"] == 0
+    conn.execute(
+        "UPDATE jobs.refresh_runs SET metrics=%s WHERE id=%s",
+        (Jsonb({"snapshot_date": str(local.date() - timedelta(days=1)), "dry_run": False}), run_id),
+    )
+    repo.prepare(now)
     repo.prepare(now)
     row = conn.execute(
         "SELECT body,data FROM notifications.outbox WHERE user_id=%s AND kind='daily_portfolio'",
@@ -739,7 +779,7 @@ def test_current_production_schema_prepares_without_removed_cash_fields(
         day = datetime.now(ZoneInfo("Europe/Istanbul")).date()
         now = datetime.combine(
             day, datetime.min.time(), ZoneInfo("Europe/Istanbul")
-        ).astimezone(timezone.utc)
+        ).replace(minute=35).astimezone(timezone.utc)
         for offset, value, pnl in [(2, 1000, 25), (1, 1500, 35)]:
             conn.execute(
                 """INSERT INTO public.portfolio_snapshots(portfolio_id,snapshot_date,base_currency,total_value_base,
@@ -747,6 +787,13 @@ def test_current_production_schema_prepares_without_removed_cash_fields(
                 net_contributions_base,valuation_status,calculation_version) VALUES(%s,%s,'TRY',%s,%s,0,0,0,%s,%s,0,'success',2)""",
                 (portfolio, day - timedelta(days=offset), value, value, pnl, pnl),
             )
+        conn.execute(
+            """INSERT INTO jobs.refresh_runs(job_name,operation_type,scope,execution_platform,
+                   started_at,finished_at,status,metrics)
+               VALUES('portfolio_snapshots_job','portfolio_snapshot','PORTFOLIO','aws_lambda',
+                   %s,%s,'partial',%s)""",
+            (now - timedelta(minutes=5), now, Jsonb({"snapshot_date": str(day - timedelta(days=1)), "dry_run": False})),
+        )
         repo = repository(production_cluster, project)
         repo.prepare(now)
         row = conn.execute(

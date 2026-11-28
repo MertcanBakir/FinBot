@@ -11,6 +11,7 @@ from scripts import build_lambda_package
 @pytest.mark.parametrize(("job", "requirements"), [
     ("bist", "bist.txt"), ("nasdaq", "nasdaq.txt"), ("crypto", "binance.txt"),
     ("fx", "fx.txt"), ("tefas", "tefas.txt"),
+    ("portfolio-snapshots", "portfolio-snapshots.txt"),
 ])
 def test_build_includes_code_and_correct_dependencies(monkeypatch, tmp_path, job, requirements):
     calls = []
@@ -28,6 +29,7 @@ def test_build_includes_code_and_correct_dependencies(monkeypatch, tmp_path, job
         names = archive.namelist()
         assert "app/lambda_handlers/common.py" in names
         assert "app/lambda_handlers/crypto_prices.py" in names
+        assert "app/lambda_handlers/portfolio_snapshots.py" in names
         assert "dependency.py" in names
         assert not any("__pycache__" in name or "/tests/" in name for name in names)
 
