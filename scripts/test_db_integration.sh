@@ -16,6 +16,7 @@ SQL_TESTS=(
     "tests/sql/user_watchlist_rpc_test.sql"
     "tests/sql/portfolio_activity_rpc_test.sql"
     "tests/sql/mobile_system_health_rpc_test.sql"
+    "tests/sql/security_hardening_test.sql"
 )
 
 usage() {
