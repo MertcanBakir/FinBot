@@ -154,7 +154,7 @@ python -m pip install --requirement requirements/dev.txt
 python -m pip check
 ```
 
-Fiyat ve snapshot workflow'ları yalnız ihtiyaç duydukları kilitli bağımlılık dosyasını kurar:
+Job'lar yalnız ihtiyaç duydukları kilitli bağımlılık dosyasını kurar:
 
 ```text
 requirements/jobs/binance.txt
@@ -172,13 +172,24 @@ paketleyicide job adı kullanılır:
 
 ```bash
 python scripts/build_lambda_package.py crypto --output finbot-crypto-lambda.zip
+python scripts/build_lambda_package.py portfolio-snapshots --output finbot-portfolio-snapshots-lambda.zip
 ```
 
-Job adı `bist`, `nasdaq`, `crypto`, `fx` veya `tefas` olabilir. Önceden
+Job adı `bist`, `nasdaq`, `crypto`, `fx`, `tefas` veya `portfolio-snapshots` olabilir. Önceden
 kullanılan `scripts/build_bist_lambda_package.py` gibi job'a özel komutlar da
 aynı paketleyiciyi kullanır; crypto için `scripts/build_crypto_lambda_package.py`
 komutu da kullanılabilir. Paket içindeki bağımlılıklar her job'un kendi
 `requirements/jobs/` dosyasından kurulur.
+
+Snapshot Lambda (`finbot-portfolio-snapshots`, `eu-west-1`) geçici kodla ve
+ortam değişkenleri olmadan oluşturulmuştur. Gerçek paket yüklendikten sonra
+handler `app.lambda_handlers.portfolio_snapshots.lambda_handler` olarak ayarlanmalı;
+`SUPABASE_DATABASE_URL`, `PORTFOLIO_SNAPSHOTS_JOB_MODE=apply-db` ve e-posta
+bildirimleri için `EMAIL_USER`, `EMAIL_APP_PASSWORD`, `EMAIL_TO` tanımlanmalıdır.
+`finbot-portfolio-snapshots-daily` Scheduler'ı `Europe/Istanbul` saat diliminde
+`cron(30 0 * * ? *)` ile oluşturulmuştur ve kod ile ayarlar doğrulanana kadar
+`DISABLED` durumunda tutulur. GitHub Actions zamanlamasını kaldıran değişiklik
+GitHub'a aktarılmadan yeni Scheduler etkinleştirilmemelidir.
 
 ### Ortam değişkenleri
 
@@ -254,7 +265,7 @@ Hafta, ay veya özel aralık istekleri Supabase'deki 91 günlük kapsamla hiç k
 | `nasdaq_latest_prices_job` | Hafta içi `14:30–21:30 UTC`, saat başı aday tetikleme | Partial/failed |
 | `tefas_latest_prices_job` | Hafta içi 21:00 Türkiye | Partial/failed |
 | `fx_latest_price_job` | AWS EventBridge Scheduler ve Lambda: hafta içi 10:00–17:00 Türkiye, saat başı | Partial/failed |
-| `portfolio_snapshots_job` | Her gün 02:00 Türkiye | Partial/failed |
+| `portfolio_snapshots_job` | Hedef: AWS EventBridge Scheduler ve Lambda, her gün 00:30 Türkiye | Partial/failed |
 
 Ek işler:
 
@@ -281,7 +292,7 @@ python -m app.jobs.portfolio_snapshots_job --apply-db --snapshot-date 2026-08-28
 ```
 
 Snapshot işleyişi: Supabase `lucrari-portfolio-chart-snapshots` görevi her saat `:55`'te
-o günün değerlemesini kaydeder. Gece 02:00 Türkiye saatinde planlanan GitHub job'ı,
+o günün değerlemesini kaydeder. Hedeflenen gece 00:30 Türkiye saatindeki Lambda job'u,
 önceki gün içinde kaydedilmiş son değerlemeyi `private.resolve_daily_portfolio_snapshot`
 ile doğrular ve yeniden kullanır. Bu, tam gece yarısı kapanış fiyatı garantisi değil,
 `captured_at` anında alınmış portföy görüntüsüdür. GitHub gecikse veya tekrar çalışsa da
