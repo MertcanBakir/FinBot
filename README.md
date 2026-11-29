@@ -311,7 +311,7 @@ güncel değerleme fonksiyonu ve saatlik görev bu değişiklikten etkilenmez.
 Yerel gerçek PostgreSQL kabul testi (geçici cluster, canlı bağlantı yok):
 
 ```bash
-RUN_SNAPSHOT_POSTGRES=1 python -m pytest --allow-hosts=127.0.0.1 -q tests/test_daily_snapshot_postgres.py
+RUN_SNAPSHOT_POSTGRES=1 python -m pytest --allow-hosts=127.0.0.1 -q tests/integration/test_daily_snapshot_postgres.py
 ```
 
 Takvim job'ları:

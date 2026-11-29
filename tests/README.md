@@ -5,12 +5,16 @@ dış servis gerektiren kontrolleri birbirinden ayırır.
 
 ## Hızlı Python testleri
 
-Kök `tests/test_*.py` dosyaları birim, mock, fixture ve sözleşme testleridir.
+`tests/unit/` alanlara ayrılmış hızlı testleri, `tests/integration/` ise
+seçimli PostgreSQL testlerini içerir. Ortak yol sabitleri `tests/conftest.py`
+dosyasındaki `REPO_ROOT`, `TESTS_ROOT` ve `FIXTURES_DIR` değerleridir.
 Bu testlerde gerçek internet, PostgreSQL ve SMTP erişimi yasaktır. Her pull
 request için çalıştırılması planlanan ana test kapısı budur.
 
 ```bash
 PYTHONDONTWRITEBYTECODE=1 python -m pytest -p no:cacheprovider -q
+python -m pytest -q tests/unit
+python -m pytest -q tests/unit/prices
 ```
 
 Branch coverage raporu:
@@ -18,12 +22,13 @@ Branch coverage raporu:
 ```bash
 PYTHONDONTWRITEBYTECODE=1 python -m pytest -p no:cacheprovider -q \
   --cov=app --cov-branch --cov-report=term-missing \
-  --cov-report=html --cov-report=xml
+  --cov-report=html --cov-report=xml --cov-report=json
+python scripts/check_coverage.py coverage.json
 ```
 
 Coverage yalnız `app/` altındaki production Python kodunu ölçer. Testler,
 migration dosyaları ve manuel scriptler bu orana dahil değildir. Satır ve dal
-coverage toplamı `%80` altına düşerse komut başarısız olur.
+coverage oranlarının her biri ayrı ayrı `%80` altına düşerse komut başarısız olur.
 
 ## Ruff kod kalite kontrolü
 
