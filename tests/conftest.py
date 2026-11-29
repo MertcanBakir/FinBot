@@ -1,4 +1,5 @@
 import smtplib
+from pathlib import Path
 from unittest.mock import MagicMock
 from uuid import UUID
 
@@ -6,6 +7,10 @@ import psycopg
 import pytest
 
 from app.core.config import settings
+
+TESTS_ROOT = Path(__file__).resolve().parent
+FIXTURES_DIR = TESTS_ROOT / "fixtures"
+REPO_ROOT = TESTS_ROOT.parent
 
 DEFAULT_MOCK_PROVIDERS = [
     ("YAHOO_FINANCE", UUID("00000000-0000-0000-0000-000000000001")),

@@ -280,7 +280,7 @@ private RPCs remain in place. Restart an EC2 sender only after Cron is inactive.
 ```sh
 PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 .venv/bin/pytest -p no:cacheprovider -q
 RUN_PUSH_POSTGRES=1 PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 .venv/bin/pytest \
-  -p no:cacheprovider --allow-hosts=127.0.0.1 -q tests/test_push_notifications_postgres.py
+  -p no:cacheprovider --allow-hosts=127.0.0.1 -q tests/integration/test_push_notifications_postgres.py
 git diff --check
 ```
 

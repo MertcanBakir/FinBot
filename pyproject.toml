@@ -49,4 +49,4 @@ ignore = [
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["ARG", "F841"] # Fixtures and mocks use interface-required arguments.
 "scripts/export_reference_seed.py" = ["E402"]
-"tests/test_earnings_refresh_job.py" = ["E402"]
+"tests/unit/earnings/test_earnings_refresh_job.py" = ["E402"]
