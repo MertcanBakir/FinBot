@@ -13,6 +13,7 @@ from app.services.job_tracking.notification.renderer import FxPriceEmailRenderer
 from app.services.job_tracking.runner import TrackedJobRunner
 from app.services.notifications.email_service import EmailService
 from app.services.prices.fx_prices_service import FxPricesService
+from app.services.prices.market_benchmarks import capture_benchmark
 
 logger = logging.getLogger(__name__)
 
@@ -119,6 +120,16 @@ def _execute_fx_price_job(
                         raise RuntimeError("USDTRY catalog changed during synchronization")
                     result.database_writes = FxLatestPriceRepository.upsert(conn, item)
                     result.database_write_executed = result.database_writes > 0
+        if not dry_run:
+            try:
+                def existing_daily(_ticker, **_kwargs):
+                    return daily
+
+                capture_benchmark("USDTRY", connection_factory, download=existing_daily)
+            except Exception as exc:
+                logger.warning("USDTRY benchmark capture failed (error_type=%s)", type(exc).__name__)
+                result.status = "partial"
+                result.warnings.append("USDTRY günlük kıyaslama kuru kaydedilemedi.")
         return result
     except Exception as exc:
         logger.error("USDTRY price job failed (error_type=%s)", type(exc).__name__)

@@ -52,7 +52,20 @@ Temel tasarım ilkeleri:
 | TEFAS yatırım fonları | TEFAS (`pytefas`) | TRY | İş günlerinde son ve önceki geçerli fon fiyatı |
 | USD/TRY | Yahoo Finance (`TRY=X`) | TRY | Karma para birimli portföylerin değerlemesi için |
 
-Fiyat job'ları `public.instrument_latest_prices` tablosunda yalnız son fiyatı tutar. Tarihsel piyasa fiyat serisi saklanmaz. Portföyün tarihsel görünümü günlük `portfolio_snapshots` ve `portfolio_snapshot_positions` kayıtlarıyla ileriye dönük oluşur.
+Fiyat job'ları `public.instrument_latest_prices` tablosunda yalnız son fiyatı tutar. Genel enstrüman fiyat geçmişi saklanmaz. Portföyün tarihsel görünümü günlük `portfolio_snapshots` ve `portfolio_snapshot_positions` kayıtlarıyla ileriye dönük oluşur.
+
+Kıyaslama için yalnız üç sabit günlük seri ayrıca `public.market_benchmark_daily`
+tablosunda saklanır: BIST 100 (`XU100.IS`, TRY), Nasdaq 100 (`^NDX`, USD) ve
+USD/TRY (`TRY=X`, TRY). Bu tablo genel enstrüman fiyat geçmişi değildir.
+İlgili BIST, NASDAQ ve FX fiyat job'ları Yahoo'nun `1d` günlük serisindeki
+tamamlanmış tarihleri idempotent biçimde ekler; gün içi hisse/kur fiyatını
+günlük kapanış diye kaydetmez. Endeks sağlayıcısının hatası hisse fiyatlarını
+geri almaz, ilgili job `partial` uyarısı üretir. Dövizdeki günlük Yahoo değeri
+resmî bir piyasa kapanışı olarak yorumlanmamalıdır. Tabloyu yalnız giriş yapmış
+kullanıcılar okuyabilir; istemcilere yazma yetkisi verilmez.
+
+İlk geçmiş veri yüklemesi tamamlanmıştır. Periyodik job'lar son 10 günlük kaynak
+penceresindeki eksik tamamlanmış tarihleri ekler.
 
 Ortak fiyat güvenliği:
 

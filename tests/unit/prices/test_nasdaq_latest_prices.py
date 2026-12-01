@@ -39,6 +39,11 @@ from app.services.prices.nasdaq_prices_service import (
 from app.use_cases.prices.nasdaq_price import previous_session_closes
 
 
+@pytest.fixture(autouse=True)
+def _stub_benchmark_capture(monkeypatch):
+    monkeypatch.setattr("app.jobs.nasdaq_latest_prices_job.capture_benchmark", lambda *args, **kwargs: 0)
+
+
 def _make_sample_nasdaq_instruments(count: int = 97, active_count: int = 97) -> List[NasdaqDbInstrument]:
     """Helper to generate a valid list of NasdaqDbInstrument objects."""
     instruments: List[NasdaqDbInstrument] = []
