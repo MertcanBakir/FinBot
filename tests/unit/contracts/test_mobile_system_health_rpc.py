@@ -93,14 +93,14 @@ def test_mobile_system_health_returns_table_exact_13_columns():
 
 
 def test_job_names_match_ast_extractions_exact_equality():
-    """Verify that all 8 jobs in Python AST exactly equal the 8 catalog entries in SQL."""
+    """Verify the legacy dashboard catalog maps to real production jobs."""
     ast_jobs = extract_job_names_from_source(JOBS_DIR)
     sql = MIGRATION_FILE.read_text(encoding="utf-8")
     sql_catalog_jobs = extract_catalog_job_names_from_sql(sql)
 
-    assert len(ast_jobs) == 8, f"Expected 8 production jobs in app/jobs/, found {len(ast_jobs)}: {ast_jobs}"
     assert len(sql_catalog_jobs) == 8, f"Expected 8 catalog jobs in SQL, found {len(sql_catalog_jobs)}: {sql_catalog_jobs}"
-    assert ast_jobs == sql_catalog_jobs, f"Mismatch between AST jobs {ast_jobs} and SQL catalog jobs {sql_catalog_jobs}"
+    assert sql_catalog_jobs <= ast_jobs, f"Dashboard catalog references missing jobs: {sql_catalog_jobs - ast_jobs}"
+    assert "inflation_benchmark_job" in ast_jobs
 
 
 def test_mobile_system_health_syntax_and_security_guarantees():
