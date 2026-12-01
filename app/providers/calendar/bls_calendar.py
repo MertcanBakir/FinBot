@@ -26,6 +26,7 @@ BLS_EXACT_ALLOWLIST: Dict[str, Tuple[str, str]] = {
     "PRODUCER PRICE INDEX": ("ABD Üretici Fiyat Endeksi (PPI)", "US_PPI"),
     "EMPLOYMENT SITUATION": ("ABD İstihdam Raporu (NFP)", "US_NFP"),
     "JOB OPENINGS AND LABOR TURNOVER SURVEY": ("ABD JOLTS", "US_JOLTS"),
+    "EMPLOYMENT COST INDEX": ("ABD İstihdam Maliyet Endeksi (ECI)", "US_ECI"),
 }
 
 REF_PERIOD_REGEX = re.compile(

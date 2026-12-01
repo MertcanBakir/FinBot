@@ -17,7 +17,7 @@ Harici veri kaynakları
   ├── Binance Public Market Data
   ├── TEFAS / pytefas
   ├── KAP ve şirketlerin resmî yatırımcı ilişkileri sayfaları
-  └── TÜİK, TCMB, BLS, BEA ve Federal Reserve
+  └── TÜİK, TCMB, BLS, Census, BEA ve Federal Reserve
            │
            ▼
 Provider -> Service -> Repository -> Supabase
@@ -70,11 +70,12 @@ Takip edilen 91 günlük ekonomik takvim şu resmî kaynaklardan oluşturulur:
 
 - TÜİK: Türkiye veri takvimi
 - TCMB: PPK ve Enflasyon Raporu takvimi
-- BLS: CPI, PPI, NFP ve JOLTS
+- BLS: CPI, PPI, NFP, JOLTS ve ECI
+- Census Bureau: perakende satışlar, dayanıklı mal siparişleri ve konut başlangıçları/izinleri
 - BEA: ABD GSYH ve PCE yayınları
-- Federal Reserve: FOMC toplantıları
+- Federal Reserve: FOMC toplantıları, tutanakları ve G.17 sanayi üretimi
 
-Takvim yalnız tanımlı `TRACKED_EVENTS` listesindeki olayları içerir. Sağlayıcılardan biri geçici olarak hata verirse sağlıklı sağlayıcıların verisi işlenmeye devam eder; güvenilir eski kayıtlar kapsam içinde `carried_forward=true` ve `stale=true` olarak korunabilir.
+Takvim yalnız sağlayıcılarda tanımlı seçili olayları içerir. Sağlayıcılardan biri geçici olarak hata verirse sağlıklı sağlayıcıların verisi işlenmeye devam eder; güvenilir eski kayıtlar kapsam içinde `carried_forward=true` ve `stale=true` olarak korunabilir.
 
 Production state `public.economic_events` tablosundadır. API, canlı sağlayıcı çağrısı yapmadan Supabase state'ini okur; state'i ekonomik takvim job'ı yeniler.
 
@@ -118,7 +119,7 @@ FinBot/
 │   ├── models/                    # Pydantic veri sözleşmeleri
 │   ├── providers/
 │   │   ├── bist/                  # Yahoo BIST fiyat sağlayıcısı
-│   │   ├── calendar/              # TÜİK, TCMB, BLS, BEA, Fed
+│   │   ├── calendar/              # TÜİK, TCMB, BLS, Census, BEA, Fed
 │   │   ├── crypto/                # Binance fiyat sağlayıcısı
 │   │   ├── earnings/              # KAP, Yahoo ve resmî IR sağlayıcıları
 │   │   ├── fx/                    # USDTRY sağlayıcısı
@@ -314,11 +315,13 @@ Yerel gerçek PostgreSQL kabul testi (geçici cluster, canlı bağlantı yok):
 RUN_SNAPSHOT_POSTGRES=1 python -m pytest --allow-hosts=127.0.0.1 -q tests/integration/test_daily_snapshot_postgres.py
 ```
 
-Takvim job'ları:
+Takvim job'ları varsayılan olarak dry-run çalışır. Veritabanını yenilemek ve operasyonel e-posta göndermek için `--apply-db` kullanılır:
 
 ```bash
 python -m app.jobs.economic_calendar_refresh_job --dry-run
 python -m app.jobs.earnings_refresh_job --dry-run
+python -m app.jobs.economic_calendar_refresh_job --apply-db
+python -m app.jobs.earnings_refresh_job --apply-db
 python -m app.jobs.database_health_check
 ```
 
@@ -368,7 +371,7 @@ Her job çalışması için tek ana kayıt tutar:
 
 Yalnız gerçekten çok sağlayıcılı işler için alt kırılım tutar:
 
-- Ekonomik takvim: TÜİK, TCMB, BLS, BEA ve Fed
+- Ekonomik takvim: TÜİK, TCMB, BLS, Census, BEA ve Fed
 - Bilanço takvimi: KAP, resmî IR ve Yahoo Finance
 
 Tek sağlayıcılı fiyat job'ları bu tabloda gereksiz alt kayıt oluşturmaz; yalnızca `refresh_runs` kullanır.

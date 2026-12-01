@@ -31,7 +31,7 @@ def test_daily_workflow_file_structure_and_contracts():
     assert 'python-version: "3.11"' in content or "python-version: '3.11'" in content
 
     # Job execution and environment secrets
-    assert "python -m app.jobs.earnings_refresh_job" in content
+    assert "python -m app.jobs.earnings_refresh_job --apply-db" in content
     assert "EMAIL_USER: ${{ secrets.EMAIL_USER }}" in content
     assert "EMAIL_APP_PASSWORD: ${{ secrets.EMAIL_APP_PASSWORD }}" in content
     assert "EMAIL_TO: ${{ secrets.EMAIL_TO }}" in content

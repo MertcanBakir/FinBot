@@ -1,3 +1,4 @@
+import argparse
 import asyncio
 import logging
 import sys
@@ -429,14 +430,18 @@ async def run_earnings_refresh_job(
     return await job.run(as_of=as_of)
 
 
-if __name__ == "__main__":
-    import argparse
-
+def parse_cli_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="FinBot Daily Earnings Refresh CLI")
-    parser.add_argument("--dry-run", action="store_true", help="Fetch live providers without writing to state_store or database")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--dry-run", action="store_true", help="Fetch providers without database writes or email (default)")
+    mode.add_argument("--apply-db", action="store_true", help="Write refreshed calendar to the database and send the report")
     parser.add_argument("--no-email", action="store_true", help="Do not send operational email report")
-    args = parser.parse_args()
+    return parser.parse_args(argv)
+
+
+if __name__ == "__main__":
+    args = parse_cli_args()
 
     logging.basicConfig(level=logging.INFO)
-    res = asyncio.run(run_earnings_refresh_job(dry_run=args.dry_run, no_email=args.no_email))
+    res = asyncio.run(run_earnings_refresh_job(dry_run=not args.apply_db, no_email=args.no_email))
     sys.exit(exit_code_for_result(res))

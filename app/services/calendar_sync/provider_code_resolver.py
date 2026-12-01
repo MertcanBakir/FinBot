@@ -23,7 +23,7 @@ def resolve_economic_provider_code(
         normalized = value.strip().upper()
         if normalized in ("TUIK", "TÜİK"):
             return "TUIK"
-        if normalized in {"TCMB", "BLS", "BEA", "FED"}:
+        if normalized in {"TCMB", "BLS", "BEA", "FED", "CENSUS"}:
             return normalized
         if normalized == "FEDERAL RESERVE":
             return "FED"

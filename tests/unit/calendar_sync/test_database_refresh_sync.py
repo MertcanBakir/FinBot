@@ -71,6 +71,7 @@ def mock_db_env(monkeypatch):
         "TUIK": uuid4(),
         "TCMB": uuid4(),
         "BLS": uuid4(),
+        "CENSUS": uuid4(),
         "BEA": uuid4(),
         "FED": uuid4(),
     }
@@ -449,6 +450,40 @@ def test_scoped_inactive_rules_economic(mock_db_env):
 
         # Only 1 provider (TUIK) gets deactivated
         assert mock_deact.call_count == 1
+
+
+def test_census_economic_event_sync_uses_registered_provider(mock_db_env):
+    from app.services.calendar_sync.provider_code_resolver import (
+        resolve_economic_provider_code,
+    )
+
+    assert resolve_economic_provider_code("CENSUS", "CENSUS") == "CENSUS"
+    event = EconomicEvent(
+        name="ABD Perakende Satışlar", country="US",
+        scheduled_at="2026-09-16T08:30:00-04:00",
+        scheduled_at_istanbul="2026-09-16T15:30:00+03:00",
+        source="CENSUS", provider_id="CENSUS", event_code="US_RETAIL_SALES",
+        reference_period="August 2026", source_event_id="CENSUS:US_RETAIL_SALES:August 2026",
+    )
+    result = EconomicCalendarRefreshJobResult(
+        generated_at="2026-09-01T07:30:00+03:00", coverage_start="2026-09-01",
+        coverage_end="2026-11-30", status="success", sync_action="replaced",
+        state_source="supabase://economic_events", diff=EconomicEventDiff(),
+        provider_outcomes=[EconomicProviderRefreshOutcome(
+            provider_id="CENSUS", provider_name="Census", status="success", structure_validated=True,
+        )],
+    )
+    final = RollingEconomicCalendar(
+        generated_at=result.generated_at, coverage_start=result.coverage_start,
+        coverage_end=result.coverage_end, timezone="Europe/Istanbul", status="success",
+        provider_results=[], events=[event],
+    )
+    with patch("app.repositories.refresh_repository.RefreshRepository.upsert_economic_events") as upsert:
+        status, error = sync_economic_refresh_to_database(result, final, refresh_run_id=uuid4())
+    assert (status, error) == ("success", None)
+    record = upsert.call_args.args[2][0]
+    assert record.provider_code == "CENSUS"
+    assert record.event_code == "US_RETAIL_SALES"
 
 
 def test_repository_parameterized_queries_and_no_destructive_sql():
