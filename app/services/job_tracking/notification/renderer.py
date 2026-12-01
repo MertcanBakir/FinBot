@@ -102,6 +102,18 @@ class FxPriceEmailRenderer(JobEmailRenderer[FxPriceJobResult]):
         return subject, body_text, None
 
 
+class InflationBenchmarkEmailRenderer(JobEmailRenderer[dict]):
+    def render(self, result: dict) -> Tuple[str, str, Optional[str]]:
+        failed = [code for code, outcome in result.items() if outcome["status"] == "failed"]
+        status = "FAILED" if len(failed) == len(result) else "PARTIAL" if failed else "SUCCESS"
+        subject = f"[FinBot UYARI] Enflasyon kıyaslama job'u — {status}"
+        body_text = "\n".join(
+            f"{code}: {outcome['status']} | gözlem: {outcome['observations']} | kayıt: {outcome['writes']}"
+            for code, outcome in result.items()
+        )
+        return subject, body_text, None
+
+
 class EconomicCalendarEmailRenderer(JobEmailRenderer[EconomicCalendarRefreshJobResult]):
     def render(self, result: EconomicCalendarRefreshJobResult) -> Tuple[str, str, Optional[str]]:
         subject = format_economic_calendar_refresh_subject(result)
