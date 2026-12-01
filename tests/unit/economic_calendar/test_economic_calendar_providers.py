@@ -12,6 +12,7 @@ from app.providers.calendar import (
     BeaCalendarProvider,
     BlsCalendarProvider,
     CalendarProviderFetchResult,
+    CensusCalendarProvider,
     FedCalendarProvider,
     TcmbCalendarProvider,
     TuikCalendarProvider,
@@ -58,13 +59,17 @@ async def test_bls_ics_fixture_parsing_and_events():
         fetch_res = await provider.fetch_events(start, end)
         assert fetch_res.structure_validated is True
         assert len(fetch_res.warnings) == 0
-        assert len(fetch_res.events) == 12
+        assert len(fetch_res.events) == 13
 
         for ev in fetch_res.events:
             assert ev.provider_id == "BLS"
             assert ev.source == "BLS"
             assert ev.source_event_id is not None
             assert ev.source_url == "https://www.bls.gov/schedule/news_release/bls.ics"
+
+        eci = [e for e in fetch_res.events if e.event_code == "US_ECI"]
+        assert len(eci) == 1
+        assert eci[0].country == "US" and eci[0].source_event_id
 
         # Verify exact required dates:
         # JOLTS: 1 Sep, 29 Sep, 3 Nov
@@ -187,7 +192,7 @@ async def test_bls_in_memory_only_no_disk_files_created(tmp_path):
         mock_get.return_value = res
 
         fetch_res = await provider.fetch_events(start, end)
-        assert len(fetch_res.events) == 12
+        assert len(fetch_res.events) == 13
 
     files_after = set(os.listdir("."))
     assert files_after == files_before, "BLS provider wrote unexpected files to disk!"
@@ -609,12 +614,18 @@ async def test_fed_fomc_fixture_exact_selector_and_ordinals():
         res = MagicMock()
         res.text = html
         res.raise_for_status = MagicMock()
-        mock_get.return_value = res
+        monthly = MagicMock()
+        monthly.text = _read_fixture("fed_monthly_calendar.html")
+        monthly.raise_for_status = MagicMock()
+        empty = MagicMock()
+        empty.text = "<main><h1>Calendar</h1><h2>Statistical Releases</h2></main>"
+        empty.raise_for_status = MagicMock()
+        mock_get.side_effect = [res, empty, monthly, empty, empty]
 
         fetch_res = await provider.fetch_events(start, end)
         assert fetch_res.structure_validated is True
         assert len(fetch_res.warnings) == 0
-        assert len(fetch_res.events) == 2
+        assert len(fetch_res.events) == 4
 
         # 16 Sep 2026 (6th meeting of 2026) & 28 Oct 2026 (7th meeting of 2026)
         dates = [datetime.fromisoformat(e.scheduled_at_istanbul).date().isoformat() for e in fetch_res.events]
@@ -622,10 +633,68 @@ async def test_fed_fomc_fixture_exact_selector_and_ordinals():
         assert "2026-10-28" in dates
 
         # Verify deterministic ordinals
-        e1 = next(e for e in fetch_res.events if "2026-09-16" in e.scheduled_at_istanbul)
-        e2 = next(e for e in fetch_res.events if "2026-10-28" in e.scheduled_at_istanbul)
+        e1 = next(e for e in fetch_res.events if e.event_code == "US_FOMC" and "2026-09-16" in e.scheduled_at_istanbul)
+        e2 = next(e for e in fetch_res.events if e.event_code == "US_FOMC" and "2026-10-28" in e.scheduled_at_istanbul)
         assert e1.source_event_id == "FED:US_FOMC:2026-N06"
         assert e2.source_event_id == "FED:US_FOMC:2026-N07"
+        minutes = next(e for e in fetch_res.events if e.event_code == "US_FOMC_MINUTES")
+        production = next(e for e in fetch_res.events if e.event_code == "US_INDUSTRIAL_PRODUCTION")
+        assert minutes.source_event_id == "FED:US_FOMC_MINUTES:2026:Meeting of July 28-29"
+        assert minutes.scheduled_at_istanbul == "2026-09-23T21:00:00+03:00"
+        assert production.scheduled_at_istanbul == "2026-09-16T16:15:00+03:00"
+
+
+@pytest.mark.asyncio
+async def test_census_release_calendar_tracks_only_three_indicators():
+    provider = CensusCalendarProvider()
+    tr = ZoneInfo("Europe/Istanbul")
+    start = datetime(2026, 9, 1, tzinfo=tr)
+    end = datetime(2026, 9, 30, 23, 59, tzinfo=tr)
+    response = MagicMock()
+    response.text = _read_fixture("census_schedule.html")
+    response.raise_for_status = MagicMock()
+    with patch("httpx.AsyncClient.get", return_value=response) as get:
+        result = await provider.fetch_events(start, end)
+    assert get.call_count == 1
+    assert result.structure_validated and not result.warnings
+    assert {ev.event_code for ev in result.events} == {
+        "US_RETAIL_SALES", "US_DURABLE_GOODS", "US_HOUSING_STARTS"
+    }
+    assert all(ev.reference_period == "August 2026" for ev in result.events)
+    retail = next(ev for ev in result.events if ev.event_code == "US_RETAIL_SALES")
+    assert retail.scheduled_at_istanbul == "2026-09-16T15:30:00+03:00"
+    assert retail.source_event_id == "CENSUS:US_RETAIL_SALES:August 2026"
+    assert retail.source_url == "https://www.census.gov/retail"
+
+
+@pytest.mark.asyncio
+async def test_census_cross_year_partial_keeps_valid_year():
+    tr = ZoneInfo("Europe/Istanbul")
+    response = MagicMock()
+    response.text = _read_fixture("census_schedule.html")
+    response.raise_for_status = MagicMock()
+    with patch("httpx.AsyncClient.get", side_effect=[response, httpx.TimeoutException("offline")]):
+        result = await CensusCalendarProvider().fetch_events(
+            datetime(2026, 9, 1, tzinfo=tr), datetime(2027, 1, 1, tzinfo=tr)
+        )
+    assert result.structure_validated
+    assert len(result.events) == 3
+    assert len(result.warnings) == 1
+
+
+@pytest.mark.asyncio
+async def test_census_unrecognized_page_is_not_healthy_empty():
+    tr = ZoneInfo("Europe/Istanbul")
+    response = MagicMock()
+    response.text = "<html><body>Service unavailable</body></html>"
+    response.raise_for_status = MagicMock()
+    with patch("httpx.AsyncClient.get", return_value=response):
+        result = await CensusCalendarProvider().fetch_events(
+            datetime(2026, 9, 1, tzinfo=tr), datetime(2026, 9, 30, tzinfo=tr)
+        )
+    assert not result.structure_validated
+    assert result.warnings
+    assert not result.events
 
 
 @pytest.mark.asyncio
@@ -653,14 +722,20 @@ async def test_fed_fomc_malformed_meeting_row_increments_malformed_count():
         res = MagicMock()
         res.text = bad_html
         res.raise_for_status = MagicMock()
-        mock_get.return_value = res
+        monthly = MagicMock()
+        monthly.text = _read_fixture("fed_monthly_calendar.html")
+        monthly.raise_for_status = MagicMock()
+        empty = MagicMock()
+        empty.text = "<main><h1>Calendar</h1><h2>Statistical Releases</h2></main>"
+        empty.raise_for_status = MagicMock()
+        mock_get.side_effect = [res, empty, monthly, empty, empty]
 
         fetch_res = await provider.fetch_events(start, end)
         assert fetch_res.structure_validated is True
-        assert fetch_res.observed_candidate_count == 2
-        assert fetch_res.candidate_count == 1
+        assert fetch_res.observed_candidate_count == 4
+        assert fetch_res.candidate_count == 3
         assert fetch_res.malformed_count == 1
-        assert len(fetch_res.events) == 1
+        assert len(fetch_res.events) == 3
         assert len(fetch_res.warnings) == 1
 
 

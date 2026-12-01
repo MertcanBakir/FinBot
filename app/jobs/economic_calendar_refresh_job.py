@@ -1,3 +1,4 @@
+import argparse
 import asyncio
 import logging
 import sys
@@ -56,6 +57,15 @@ from app.services.notifications.email_service import EmailService
 
 logger = logging.getLogger(__name__)
 
+
+def _parse_istanbul_date(value: str, timezone: ZoneInfo) -> Optional[date]:
+    try:
+        parsed = datetime.fromisoformat(value)
+        parsed = parsed.replace(tzinfo=timezone) if parsed.tzinfo is None else parsed.astimezone(timezone)
+        return parsed.date()
+    except (TypeError, ValueError, OverflowError):
+        return None
+
 def calculate_economic_diff(
     previous: Optional[RollingEconomicCalendar],
     fetched: RollingEconomicCalendar,
@@ -93,13 +103,7 @@ def calculate_economic_diff(
     prev_in_coverage: List[EconomicEvent] = []
     for ev in prev_events:
         try:
-            dt_ev = datetime.fromisoformat(ev.scheduled_at_istanbul)
-            if dt_ev.tzinfo is None:
-                dt_ev = dt_ev.replace(tzinfo=tz_tr)
-            else:
-                dt_ev = dt_ev.astimezone(tz_tr)
-            
-            if ev_date := dt_ev.date():
+            if ev_date := _parse_istanbul_date(ev.scheduled_at_istanbul, tz_tr):
                 if ev_date < cov_start or ev_date > cov_end:
                     diff.aged_out_count += 1
                 else:
@@ -268,6 +272,7 @@ class EconomicCalendarRefreshJob:
                     ("TUIK", "TÜİK Veri Takvimi"),
                     ("TCMB", "TCMB Takvimi"),
                     ("BLS", "U.S. Bureau of Labor Statistics Release Calendar"),
+                    ("CENSUS", "U.S. Census Bureau Economic Indicators"),
                     ("BEA", "U.S. Bureau of Economic Analysis"),
                     ("FED", "Federal Reserve FOMC Calendar")
                 ]
@@ -294,7 +299,7 @@ class EconomicCalendarRefreshJob:
                 generated_at=ref_dt.isoformat(),
                 coverage_start=cov_start_d.isoformat(),
                 coverage_end=cov_end_d.isoformat(),
-                timezone="Europe/Istanbul",
+                timezone=settings.TIMEZONE,
                 status="failed",
                 provider_results=fallback_provider_results,
                 events=[],
@@ -362,12 +367,9 @@ class EconomicCalendarRefreshJob:
         if sync_action == "preserved_previous" and previous_calendar:
             carried_reporting_events = []
             for pev in previous_calendar.events:
-                try:
-                    dt_p = datetime.fromisoformat(pev.scheduled_at_istanbul).astimezone(tz_tr).date()
-                    if cov_start_d <= dt_p <= cov_end_d:
-                        carried_reporting_events.append(pev.model_copy(update={"carried_forward": True, "stale": True}))
-                except Exception:
-                    pass
+                dt_p = _parse_istanbul_date(pev.scheduled_at_istanbul, tz_tr)
+                if dt_p is not None and cov_start_d <= dt_p <= cov_end_d:
+                    carried_reporting_events.append(pev.model_copy(update={"carried_forward": True, "stale": True}))
             reporting_final = previous_calendar.model_copy(update={
                 "events": carried_reporting_events,
                 "coverage_start": cov_start_d.isoformat(),
@@ -384,13 +386,10 @@ class EconomicCalendarRefreshJob:
         carried_count_by_provider: Dict[str, int] = {}
         if sync_action == "preserved_previous" and previous_calendar:
             for pev in previous_calendar.events:
-                try:
-                    dt_p = datetime.fromisoformat(pev.scheduled_at_istanbul).astimezone(tz_tr).date()
-                    if cov_start_d <= dt_p <= cov_end_d:
-                        p_k = economic_provider_key(pev)
-                        carried_count_by_provider[p_k] = carried_count_by_provider.get(p_k, 0) + 1
-                except Exception:
-                    pass
+                dt_p = _parse_istanbul_date(pev.scheduled_at_istanbul, tz_tr)
+                if dt_p is not None and cov_start_d <= dt_p <= cov_end_d:
+                    p_k = economic_provider_key(pev)
+                    carried_count_by_provider[p_k] = carried_count_by_provider.get(p_k, 0) + 1
 
         provider_outcomes: List[EconomicProviderRefreshOutcome] = []
         for pr in current_calendar.provider_results:
@@ -505,7 +504,7 @@ def print_smoke_report(result: EconomicCalendarRefreshJobResult):
 
 
 def validate_smoke_quality_gate(result: EconomicCalendarRefreshJobResult) -> Tuple[bool, List[str]]:
-    expected_providers = {"TUIK", "TCMB", "BLS", "BEA", "FED"}
+    expected_providers = {"TUIK", "TCMB", "BLS", "BEA", "FED", "CENSUS"}
     reasons = []
 
     outcome_pids = [po.provider_id for po in result.provider_outcomes]
@@ -553,23 +552,28 @@ def validate_smoke_quality_gate(result: EconomicCalendarRefreshJobResult) -> Tup
     return len(reasons) == 0, reasons
 
 
-if __name__ == "__main__":
-    import argparse
-
+def parse_cli_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="FinBot Daily Economic Calendar Refresh CLI")
-    parser.add_argument("--dry-run", action="store_true", help="Fetch live providers without writing to state_store or disk")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--dry-run", action="store_true", help="Fetch providers without database writes or email (default)")
+    mode.add_argument("--apply-db", action="store_true", help="Write refreshed calendar to the database and send the report")
     parser.add_argument("--no-email", action="store_true", help="Do not send operational email report")
-    args = parser.parse_args()
+    return parser.parse_args(argv)
+
+
+if __name__ == "__main__":
+    args = parse_cli_args()
+    dry_run = not args.apply_db
 
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
     )
 
-    job = EconomicCalendarRefreshJob(dry_run=args.dry_run, no_email=args.no_email)
+    job = EconomicCalendarRefreshJob(dry_run=dry_run, no_email=args.no_email)
     res = asyncio.run(job.run())
 
-    if args.dry_run:
+    if dry_run:
         print_smoke_report(res)
         passed, fail_reasons = validate_smoke_quality_gate(res)
         if not passed:
@@ -577,7 +581,7 @@ if __name__ == "__main__":
                 logger.error(f"Smoke quality gate FAILED: {r}")
             sys.exit(1)
         else:
-            logger.info("Smoke check PASSED quality gate: all 5 live providers returned success with valid structure, events, and preserved count invariants.")
+            logger.info("Smoke check PASSED quality gate: all 6 live providers returned success with valid structure, events, and preserved count invariants.")
             sys.exit(0)
 
     exit_code = exit_code_for_result(res)

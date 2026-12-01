@@ -33,6 +33,44 @@ class FedCalendarProvider(BaseCalendarProvider):
     provider_id: str = "FED"
     provider_name: str = "Federal Reserve FOMC Calendar"
     url: str = "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+    release_url: str = "https://www.federalreserve.gov/newsevents/{year}-{month}.htm"
+
+    @staticmethod
+    def _scheduled_releases(html: str, year: int, month: int, url: str):
+        """Read the dated release entries in the Fed monthly calendar."""
+        soup = BeautifulSoup(html, "html.parser")
+        content = soup.find("main") or soup.find(id="content") or soup
+        lines = [s.strip() for s in content.get_text("\n").splitlines() if s.strip()]
+        if not any("Calendar" in line for line in lines) or not any(
+            "Statistical Releases" in line for line in lines
+        ):
+            raise ValueError("Fed monthly calendar structure not recognized")
+        clock = re.compile(r"^\d{1,2}:\d{2}\s*(?:a\.m\.|p\.m\.|AM|PM)$", re.I)
+        day = re.compile(r"^\d{1,2}$")
+        targets = {
+            "FOMC Minutes": ("Fed FOMC Tutanakları", "US_FOMC_MINUTES"),
+            "G.17 - Industrial Production and Capacity Utilization": ("ABD Sanayi Üretimi", "US_INDUSTRIAL_PRODUCTION"),
+        }
+        results = []
+        for index, title in enumerate(lines):
+            if title not in targets:
+                continue
+            # Fed calendar displays time, title, optional meeting description, then day(s).
+            time_text = next((s for s in reversed(lines[max(0, index - 4):index]) if clock.fullmatch(s)), None)
+            day_text = next((s for s in lines[index + 1:index + 6] if day.fullmatch(s)), None)
+            if not time_text or not day_text:
+                raise ValueError(f"Fed monthly calendar entry missing date or time: {title}")
+            hour = datetime.strptime(time_text.upper().replace(".", ""), "%I:%M %p").time()
+            name, code = targets[title]
+            meeting = next((s for s in lines[index + 1:index + 6] if s.startswith("Meeting of ")), None)
+            ref = f"{year}-{month:02d}"
+            if meeting and code == "US_FOMC_MINUTES":
+                meeting_month = next((number for label, number in MONTH_MAP_EN.items()
+                                      if meeting.upper().startswith(f"MEETING OF {label} ")), None)
+                meeting_year = year - 1 if meeting_month and meeting_month > month else year
+                ref = f"{meeting_year}:{meeting}"
+            results.append((name, code, datetime.combine(date(year, month, int(day_text)), hour), ref, url))
+        return results
 
     def __init__(self, timeout: float = 10.0):
         self.timeout = timeout
@@ -56,6 +94,7 @@ class FedCalendarProvider(BaseCalendarProvider):
         observed_candidate_count = 0
         candidate_count = 0
         malformed_count = 0
+        release_candidates = []
 
         years_to_search: Set[int] = {start.year, end.year}
 
@@ -171,6 +210,35 @@ class FedCalendarProvider(BaseCalendarProvider):
                             malformed_count += 1
                             warnings.append(f"{self.provider_name}: '{raw_month} {raw_date}' için tarih oluşturulamadı: {describe_exception(e)}")
                             continue
+
+                # Upcoming minutes and G.17 releases are published in monthly calendars.
+                months = {(start.year, start.month), (end.year, end.month)}
+                cursor_year, cursor_month = start.year, start.month
+                while (cursor_year, cursor_month) <= (end.year, end.month):
+                    months.add((cursor_year, cursor_month))
+                    cursor_year, cursor_month = (cursor_year + 1, 1) if cursor_month == 12 else (cursor_year, cursor_month + 1)
+                for year, month in sorted(months):
+                    month_url = self.release_url.format(year=year, month=date(year, month, 1).strftime("%B").lower())
+                    try:
+                        monthly = await http_get_with_retry(client, month_url)
+                        monthly.raise_for_status()
+                        release_candidates.extend(self._scheduled_releases(monthly.text, year, month, month_url))
+                    except Exception as exc:
+                        warnings.append(f"Fed monthly calendar {year}-{month:02d} unavailable: {describe_exception(exc)}")
+
+                for name, code, naive_dt, ref, url in release_candidates:
+                    observed_candidate_count += 1
+                    dt_ny = naive_dt.replace(tzinfo=tz_ny)
+                    dt_tr = dt_ny.astimezone(tz_tr)
+                    if start <= dt_tr <= end:
+                        candidate_count += 1
+                        events.append(EconomicEvent(
+                            name=name, country="US", scheduled_at=dt_ny.isoformat(),
+                            scheduled_at_istanbul=dt_tr.isoformat(), source="Federal Reserve",
+                            provider_id=self.provider_id, event_code=code,
+                            reference_period=ref, source_event_id=f"FED:{code}:{ref}", source_url=url,
+                        ))
+
 
         except httpx.HTTPError as http_err:
             msg = f"{self.provider_name} HTTP isteği başarısız: {describe_exception(http_err)}"

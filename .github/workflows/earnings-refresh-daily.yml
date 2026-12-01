@@ -41,4 +41,4 @@ jobs:
           EMAIL_TO: ${{ secrets.EMAIL_TO }}
           SUPABASE_DATABASE_URL: ${{ secrets.SUPABASE_DATABASE_URL }}
         run: |
-          python -m app.jobs.earnings_refresh_job
+          python -m app.jobs.earnings_refresh_job --apply-db

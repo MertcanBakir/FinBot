@@ -274,6 +274,7 @@ def test_validate_smoke_quality_gate_all_success():
             EconomicProviderRefreshOutcome(provider_id="BLS", provider_name="BLS", status="success", structure_validated=True, event_count=1),
             EconomicProviderRefreshOutcome(provider_id="BEA", provider_name="BEA", status="success", structure_validated=True, event_count=1),
             EconomicProviderRefreshOutcome(provider_id="FED", provider_name="FED", status="success", structure_validated=True, event_count=1),
+            EconomicProviderRefreshOutcome(provider_id="CENSUS", provider_name="Census", status="success", structure_validated=True, event_count=0),
         ]
     )
 
@@ -343,6 +344,7 @@ def test_smoke_gate_rejects_event_count_loss():
             EconomicProviderRefreshOutcome(provider_id="BLS", provider_name="BLS", status="success", structure_validated=True, event_count=12),
             EconomicProviderRefreshOutcome(provider_id="BEA", provider_name="BEA", status="success", structure_validated=True, event_count=6),
             EconomicProviderRefreshOutcome(provider_id="FED", provider_name="FED", status="success", structure_validated=True, event_count=2),
+                EconomicProviderRefreshOutcome(provider_id="CENSUS", provider_name="Census", status="success", structure_validated=True, event_count=0),
         ]
     )
     passed, errors = validate_smoke_quality_gate(res_mismatch)
@@ -365,6 +367,7 @@ def test_smoke_gate_rejects_event_count_loss():
             EconomicProviderRefreshOutcome(provider_id="BLS", provider_name="BLS", status="success", structure_validated=True, event_count=12),
             EconomicProviderRefreshOutcome(provider_id="BEA", provider_name="BEA", status="success", structure_validated=True, event_count=6),
             EconomicProviderRefreshOutcome(provider_id="FED", provider_name="FED", status="success", structure_validated=True, event_count=2),
+                EconomicProviderRefreshOutcome(provider_id="CENSUS", provider_name="Census", status="success", structure_validated=True, event_count=0),
         ]
     )
     passed_ok, errors_ok = validate_smoke_quality_gate(res_matched)
@@ -389,6 +392,7 @@ def test_smoke_gate_accepts_healthy_empty_provider():
             EconomicProviderRefreshOutcome(provider_id="BLS", provider_name="BLS", status="success", structure_validated=True, event_count=12),
             EconomicProviderRefreshOutcome(provider_id="BEA", provider_name="BEA", status="success", structure_validated=True, event_count=6),
             EconomicProviderRefreshOutcome(provider_id="FED", provider_name="FED", status="success", structure_validated=True, event_count=0),
+            EconomicProviderRefreshOutcome(provider_id="CENSUS", provider_name="Census", status="success", structure_validated=True, event_count=0),
         ]
     )
     passed, errors = validate_smoke_quality_gate(res_healthy_empty)
@@ -500,7 +504,7 @@ async def test_service_exception_with_previous_state_preserves_it_and_reports_fa
     # Carried forward count correctly reported
     assert res.diff.carried_forward_count == 1
     # Fallback provider outcomes
-    assert len(res.provider_outcomes) == 5
+    assert len(res.provider_outcomes) == 6
     assert all(po.status == "failed" for po in res.provider_outcomes)
     assert any("RuntimeError" in po.error for po in res.provider_outcomes if po.error)
 

@@ -221,9 +221,6 @@ def test_curated_importance_covers_real_calendar_codes():
 
     from app.providers.calendar.tracked_events import CANONICAL_EVENT_CODES
 
-    sql = (
-        REPO_ROOT
-        / "supabase/migrations/20261120000000_push_notifications.sql"
-    ).read_text()
+    sql = "\n".join(path.read_text() for path in (REPO_ROOT / "supabase/migrations").glob("*.sql"))
     for code in CANONICAL_EVENT_CODES.values():
         assert f"('{code}'," in sql

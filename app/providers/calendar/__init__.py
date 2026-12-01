@@ -4,6 +4,7 @@ from app.providers.calendar.base import (
 )
 from app.providers.calendar.bea_calendar import BeaCalendarProvider
 from app.providers.calendar.bls_calendar import BlsCalendarProvider
+from app.providers.calendar.census_calendar import CensusCalendarProvider
 from app.providers.calendar.fed_calendar import FedCalendarProvider
 from app.providers.calendar.tcmb_calendar import TcmbCalendarProvider
 from app.providers.calendar.tracked_events import (
@@ -22,6 +23,7 @@ __all__ = [
     "TuikCalendarProvider",
     "TcmbCalendarProvider",
     "BlsCalendarProvider",
+    "CensusCalendarProvider",
     "BeaCalendarProvider",
     "FedCalendarProvider"
 ]

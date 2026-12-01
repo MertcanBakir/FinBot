@@ -16,6 +16,7 @@ from app.providers.calendar import (
     BaseCalendarProvider,
     BeaCalendarProvider,
     BlsCalendarProvider,
+    CensusCalendarProvider,
     FedCalendarProvider,
     TcmbCalendarProvider,
     TuikCalendarProvider,
@@ -142,6 +143,7 @@ class EconomicCalendarService:
             TuikCalendarProvider(),
             TcmbCalendarProvider(),
             BlsCalendarProvider(),
+            CensusCalendarProvider(),
             BeaCalendarProvider(),
             FedCalendarProvider()
         ]
