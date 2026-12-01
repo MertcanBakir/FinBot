@@ -3,9 +3,16 @@ from decimal import Decimal
 from unittest.mock import MagicMock
 from uuid import UUID
 
+import pytest
+
 from app.jobs import fx_latest_price_job
 from app.models.fx_prices import FxPrice, FxPriceJobResult
 from app.services.job_tracking.adapters.fx_adapter import FxPriceResultAdapter
+
+
+@pytest.fixture(autouse=True)
+def _stub_benchmark_capture(monkeypatch):
+    monkeypatch.setattr(fx_latest_price_job, "capture_benchmark", lambda *args, **kwargs: 0)
 
 INSTRUMENT_ID = UUID("20000000-0000-0000-0000-000000000099")
 INSTRUMENT = {
@@ -121,6 +128,30 @@ def test_fx_job_apply_writes_only_after_catalog_recheck(monkeypatch):
     assert result.database_writes == 1
     assert result.database_write_executed is True
     write_conn.transaction.assert_called_once_with()
+
+
+def test_fx_benchmark_failure_reports_partial_without_losing_latest_price(monkeypatch):
+    conn = _connection()
+    provider = MagicMock()
+    provider.fetch.return_value = (MagicMock(), MagicMock())
+    service = MagicMock()
+    service.normalize.return_value = _price()
+    monkeypatch.setattr(fx_latest_price_job.FxLatestPriceRepository, "get_instrument", lambda _: INSTRUMENT)
+    monkeypatch.setattr(fx_latest_price_job.FxLatestPriceRepository, "get_stored", lambda *_: None)
+    monkeypatch.setattr(fx_latest_price_job.FxLatestPriceRepository, "is_unchanged", lambda *_: False)
+    monkeypatch.setattr(fx_latest_price_job.FxLatestPriceRepository, "upsert", lambda *_: 1)
+
+    def failed_capture(*args, **kwargs):
+        raise ValueError("provider unavailable")
+
+    monkeypatch.setattr(fx_latest_price_job, "capture_benchmark", failed_capture)
+    result = fx_latest_price_job._execute_fx_price_job(
+        dry_run=False, provider=provider, service=service, db_connection_factory=lambda: conn,
+    )
+    assert result.status == "partial"
+    assert result.database_writes == 1
+    assert result.warnings == ["USDTRY günlük kıyaslama kuru kaydedilemedi."]
+    assert FxPriceResultAdapter().to_outcome(result).warnings == result.warnings
 
 
 def test_fx_job_fails_closed_before_provider_when_catalog_is_invalid(monkeypatch):

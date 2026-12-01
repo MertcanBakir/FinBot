@@ -35,6 +35,11 @@ from app.services.prices.bist_prices_service import (
 )
 
 
+@pytest.fixture(autouse=True)
+def _stub_benchmark_capture(monkeypatch):
+    monkeypatch.setattr("app.jobs.bist_latest_prices_job.capture_benchmark", lambda *args, **kwargs: 0)
+
+
 def _make_sample_instruments(count: int = 100, active_count: int = 100) -> List[BistDbInstrument]:
     """Helper to generate a valid list of BistDbInstrument objects."""
     instruments: List[BistDbInstrument] = []

@@ -1,4 +1,5 @@
 import argparse
+import logging
 import sys
 from datetime import datetime
 from typing import Any, List, Optional
@@ -26,9 +27,12 @@ from app.services.notifications.email_service import EmailService
 from app.services.prices.bist_prices_service import (
     BistPricesService,
 )
+from app.services.prices.market_benchmarks import capture_benchmark
 from app.use_cases.prices.bist_price import (
     execute_bist_price_refresh as _execute_bist_prices_job,
 )
+
+logger = logging.getLogger(__name__)
 
 
 def sanitize_error_message(exc: Exception) -> str:
@@ -178,15 +182,26 @@ def execute_tracked_job(
         db_connection_factory=db_connection_factory or get_db_connection,
     )
 
-    result = runner.run(
-        lambda _ctx: _execute_bist_prices_job(
+    def execute(_ctx):
+        outcome = _execute_bist_prices_job(
             apply_db=not dry_run,
             provider=provider,
             service=service,
             reference_time=reference_time,
             db_connection_factory=db_connection_factory or get_db_connection,
             sanitize_error_message=sanitize_error_message,
-        ),
+        )
+        if not dry_run and outcome.status in ("success", "partial"):
+            try:
+                capture_benchmark("BIST100", db_connection_factory or get_db_connection, now=reference_time)
+            except Exception as exc:
+                logger.warning("BIST100 benchmark capture failed (error_type=%s)", type(exc).__name__)
+                outcome.warnings.append("BIST100 endeks kapanışı kaydedilemedi.")
+                outcome.status = "partial"
+        return outcome
+
+    result = runner.run(
+        execute,
         dry_run=dry_run,
         no_email=no_email,
         context=run_context,

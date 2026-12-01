@@ -49,7 +49,7 @@ class FxPriceResultAdapter(JobResultAdapter[FxPriceJobResult]):
             status=status,
             sync_action=sync_action,
             finished_at=datetime.now(timezone.utc),
-            warnings=[],
+            warnings=list(result.warnings),
             metrics=metrics,
             error=result.error,
         )
