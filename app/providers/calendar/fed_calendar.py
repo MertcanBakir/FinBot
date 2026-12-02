@@ -223,6 +223,12 @@ class FedCalendarProvider(BaseCalendarProvider):
                         monthly = await http_get_with_retry(client, month_url)
                         monthly.raise_for_status()
                         release_candidates.extend(self._scheduled_releases(monthly.text, year, month, month_url))
+                    except httpx.HTTPStatusError as exc:
+                        # A future monthly news calendar can legitimately be unpublished;
+                        # FOMC meetings are fetched from the separate annual schedule.
+                        if exc.response.status_code == 404 and (year, month) > (start.year, start.month):
+                            continue
+                        warnings.append(f"Fed monthly calendar {year}-{month:02d} unavailable: {describe_exception(exc)}")
                     except Exception as exc:
                         warnings.append(f"Fed monthly calendar {year}-{month:02d} unavailable: {describe_exception(exc)}")
 
