@@ -43,6 +43,12 @@ def fetch_us_cpi(client: httpx.Client, start_year: int, end_year: int):
     for row in series[0].get("data", []):
         period = row.get("period", "")
         if re.fullmatch(r"M(0[1-9]|1[0-2])", period):
+            # BLS uses '-' with footnote X for months it could not publish.
+            # Keep the historical gap; never manufacture a CPI index level.
+            if row.get("value") == "-" and any(
+                footnote.get("code") == "X" for footnote in row.get("footnotes", [])
+            ):
+                continue
             observations.append((date(int(row["year"]), int(period[1:]), 1), _positive(row["value"])))
     if not observations:
         raise ValueError("BLS CPI response is empty")

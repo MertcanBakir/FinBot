@@ -1,6 +1,6 @@
 import sys
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from unittest.mock import MagicMock
 
 import httpx
@@ -22,12 +22,22 @@ def test_bls_monthly_only_and_series_validation():
         return httpx.Response(200, json={"status": "REQUEST_SUCCEEDED", "Results": {"series": [
             {"seriesID": "CUUR0000SA0", "data": [
                 {"year": "2026", "period": "M02", "value": "320.5"},
+                {"year": "2025", "period": "M10", "value": "-", "footnotes": [{"code": "X", "text": "Unavailable"}]},
                 {"year": "2026", "period": "M13", "value": "321"},
             ]}
         ]}})
 
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:
         assert fetch_us_cpi(client, 2025, 2026) == [(date(2026, 2, 1), Decimal("320.5"))]
+
+
+def test_bls_rejects_unexplained_non_numeric_month():
+    payload = {"status": "REQUEST_SUCCEEDED", "Results": {"series": [
+        {"seriesID": "CUUR0000SA0", "data": [{"year": "2026", "period": "M02", "value": "bad"}]}
+    ]}}
+    with httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(200, json=payload))) as client:
+        with pytest.raises(InvalidOperation):
+            fetch_us_cpi(client, 2025, 2026)
 
 
 def test_tuik_token_and_single_monthly_series():
@@ -79,6 +89,7 @@ def test_job_reports_independent_source_failures(monkeypatch):
         result = run_job(client=client, today=date(2026, 12, 1))
     assert result["US_CPI"]["status"] == "success"
     assert result["TR_CPI"]["status"] == "failed"
+    assert result["TR_CPI"]["error_type"] == "ValueError"
 
 
 def test_inflation_tracking_reports_partial_and_both_providers():
@@ -113,6 +124,17 @@ def test_inflation_alert_renderer_uses_only_safe_outcomes():
         "US_CPI": {"status": "success", "observations": 2, "writes": 1},
         "TR_CPI": {"status": "failed", "observations": 0, "writes": 0},
     })
-    assert "PARTIAL" in subject
-    assert "TR_CPI: failed" in body
-    assert html is None
+    assert "Kısmi güncelleme" in subject
+    assert "Türkiye TÜFE (TÜİK): FAILED" in body
+    assert html is not None and 'width="600"' in html
+    assert "Kaynak Sonuçları" in html and "Türkiye TÜFE" in html
+
+
+def test_inflation_email_escapes_error_details():
+    _, body, rendered = InflationBenchmarkEmailRenderer().render({
+        "US_CPI": {"status": "failed", "observations": 0, "writes": 0, "error_type": "<unsafe>"},
+        "TR_CPI": {"status": "success", "observations": 82, "writes": 0},
+    })
+    assert "<unsafe>" in body
+    assert "&lt;unsafe&gt;" in rendered
+    assert "<unsafe>" not in rendered
