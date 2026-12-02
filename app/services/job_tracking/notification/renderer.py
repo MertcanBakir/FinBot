@@ -34,6 +34,11 @@ from app.services.prices.crypto_prices_report import (
     format_crypto_prices_email_text,
     format_crypto_prices_subject,
 )
+from app.services.prices.inflation_benchmark_report import (
+    format_inflation_email_html,
+    format_inflation_email_text,
+    format_inflation_subject,
+)
 from app.services.prices.nasdaq_prices_report import (
     format_nasdaq_prices_email_html,
     format_nasdaq_prices_email_text,
@@ -104,14 +109,11 @@ class FxPriceEmailRenderer(JobEmailRenderer[FxPriceJobResult]):
 
 class InflationBenchmarkEmailRenderer(JobEmailRenderer[dict]):
     def render(self, result: dict) -> Tuple[str, str, Optional[str]]:
-        failed = [code for code, outcome in result.items() if outcome["status"] == "failed"]
-        status = "FAILED" if len(failed) == len(result) else "PARTIAL" if failed else "SUCCESS"
-        subject = f"[FinBot UYARI] Enflasyon kıyaslama job'u — {status}"
-        body_text = "\n".join(
-            f"{code}: {outcome['status']} | gözlem: {outcome['observations']} | kayıt: {outcome['writes']}"
-            for code, outcome in result.items()
+        return (
+            format_inflation_subject(result),
+            format_inflation_email_text(result),
+            format_inflation_email_html(result),
         )
-        return subject, body_text, None
 
 
 class EconomicCalendarEmailRenderer(JobEmailRenderer[EconomicCalendarRefreshJobResult]):

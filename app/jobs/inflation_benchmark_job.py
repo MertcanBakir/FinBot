@@ -46,7 +46,7 @@ def run_job(*, apply_db=False, client=None, connection_factory=get_db_connection
                 outcomes[code] = {"status": "success", "observations": len(observations), "writes": count}
             except Exception as exc:
                 logger.error("Inflation benchmark %s failed (error_type=%s)", code, type(exc).__name__)
-                outcomes[code] = {"status": "failed", "observations": 0, "writes": 0}
+                outcomes[code] = {"status": "failed", "observations": 0, "writes": 0, "error_type": type(exc).__name__}
     return outcomes
 
 

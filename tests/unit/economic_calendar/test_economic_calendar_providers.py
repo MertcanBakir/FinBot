@@ -698,6 +698,65 @@ async def test_census_unrecognized_page_is_not_healthy_empty():
 
 
 @pytest.mark.asyncio
+async def test_census_current_year_fallback_uses_matching_unversioned_calendar():
+    tr = ZoneInfo("Europe/Istanbul")
+    empty = MagicMock()
+    empty.text = "<html><body>Economic Indicators</body></html>"
+    empty.raise_for_status = MagicMock()
+    current = MagicMock()
+    current.text = """<h1>2027 Economic Indicator Calendar</h1>
+    <table><tr><th>Indicator</th><th>Release Date</th><th>Time</th><th>Period Covered</th></tr>
+    <tr><td>Advance Monthly Sales for Retail and Food Services</td>
+    <td>January 15, 2027</td><td>8:30 AM</td><td>December 2026</td></tr></table>"""
+    current.raise_for_status = MagicMock()
+    with patch("httpx.AsyncClient.get", side_effect=[empty, current]) as get:
+        result = await CensusCalendarProvider().fetch_events(
+            datetime(2027, 1, 1, tzinfo=tr), datetime(2027, 3, 1, tzinfo=tr)
+        )
+    assert get.call_count == 2
+    assert result.structure_validated and not result.warnings
+    assert [event.event_code for event in result.events] == ["US_RETAIL_SALES"]
+    assert result.events[0].source_url == "https://www.census.gov/economic-indicators/calendar-listview.html"
+
+
+@pytest.mark.asyncio
+async def test_census_fallback_rejects_calendar_for_other_year():
+    tr = ZoneInfo("Europe/Istanbul")
+    empty = MagicMock()
+    empty.text = "<html><body>Economic Indicators</body></html>"
+    empty.raise_for_status = MagicMock()
+    other_year = MagicMock()
+    other_year.text = """<h1>2027 Economic Indicator Calendar</h1>
+    <table><tr><th>Indicator</th><th>Release Date</th></tr></table>"""
+    other_year.raise_for_status = MagicMock()
+    with patch("httpx.AsyncClient.get", side_effect=[empty, other_year]):
+        result = await CensusCalendarProvider().fetch_events(
+            datetime(2028, 1, 1, tzinfo=tr), datetime(2028, 2, 1, tzinfo=tr)
+        )
+    assert not result.structure_validated
+    assert result.warnings == ["Census 2028: release schedule table not found"]
+
+
+@pytest.mark.asyncio
+async def test_fed_future_monthly_404_is_not_partial():
+    tr = ZoneInfo("Europe/Istanbul")
+    fomc = MagicMock()
+    fomc.text = _read_fixture("fed_fomc_calendar.html")
+    fomc.raise_for_status = MagicMock()
+    empty = MagicMock()
+    empty.text = "<main><h1>Calendar</h1><h2>Statistical Releases</h2></main>"
+    empty.raise_for_status = MagicMock()
+    request = httpx.Request("GET", "https://www.federalreserve.gov/newsevents/2027-january.htm")
+    missing = httpx.Response(404, request=request)
+    with patch("httpx.AsyncClient.get", side_effect=[fomc, empty, missing, missing, missing]):
+        result = await FedCalendarProvider().fetch_events(
+            datetime(2026, 12, 1, tzinfo=tr), datetime(2027, 3, 1, tzinfo=tr)
+        )
+    assert result.structure_validated
+    assert not result.warnings
+
+
+@pytest.mark.asyncio
 async def test_fed_fomc_malformed_meeting_row_increments_malformed_count():
     provider = FedCalendarProvider()
     tz_tr = ZoneInfo("Europe/Istanbul")

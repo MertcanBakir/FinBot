@@ -19,6 +19,7 @@ from app.providers.calendar.http_retry import describe_exception, http_get_with_
 logger = logging.getLogger(__name__)
 
 CALENDAR_URL = "https://www.census.gov/economic-indicators/calendar-listview-{year}.html"
+CURRENT_CALENDAR_URL = "https://www.census.gov/economic-indicators/calendar-listview.html"
 TRACKED = {
     "Advance Monthly Sales for Retail and Food Services": ("ABD Perakende Satışlar", "US_RETAIL_SALES"),
     "Advance Report on Durable Goods--Manufacturers' Shipments, Inventories, and Orders": ("ABD Dayanıklı Mal Siparişleri", "US_DURABLE_GOODS"),
@@ -53,8 +54,21 @@ class CensusCalendarProvider(BaseCalendarProvider):
                               "indicator" in table.get_text(" ", strip=True).lower() and
                               "release date" in table.get_text(" ", strip=True).lower()]
                     if not tables:
-                        warnings.append(f"Census {year}: release schedule table not found")
-                        continue
+                        # The current year is published at an unversioned URL before
+                        # its year-specific page becomes available.
+                        current = await http_get_with_retry(client, CURRENT_CALENDAR_URL)
+                        current.raise_for_status()
+                        current_soup = BeautifulSoup(current.text, "html.parser")
+                        year_heading = current_soup.find(string=re.compile(rf"\b{year}\s+Economic Indicator Calendar\b"))
+                        if year_heading:
+                            tables = [table for table in current_soup.find_all("table") if
+                                      "indicator" in table.get_text(" ", strip=True).lower() and
+                                      "release date" in table.get_text(" ", strip=True).lower()]
+                            if tables:
+                                url = CURRENT_CALENDAR_URL
+                        if not tables:
+                            warnings.append(f"Census {year}: release schedule table not found")
+                            continue
                     validated = True
                     for table in tables:
                         for row in table.find_all("tr"):
