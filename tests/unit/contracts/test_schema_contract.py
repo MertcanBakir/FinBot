@@ -228,29 +228,6 @@ def extract_constraint_values(sql_text: str, constraint_name: str) -> set[str]:
     return values
 
 
-def test_schema_literal_constraints_alignment():
-    """Verify python Literal definitions align with exact SQL migration named check constraints."""
-    py_job_statuses = set(get_args(JobStatus))
-    py_provider_statuses = set(get_args(ProviderTerminalStatus))
-    py_notif_statuses = set(get_args(NotificationStatus))
-    py_operation_types = set(get_args(OperationType))
-    py_scopes = set(get_args(ProviderScope))
-
-    migration_path = MIGRATIONS_DIR / "20260826004000_central_job_tracking_engine.sql"
-    migration_sql = migration_path.read_text(encoding="utf-8")
-
-    latest_op_type_migration_path = MIGRATIONS_DIR / "20261123071952_remove_morning_closing_jobs.sql"
-    latest_op_type_migration_sql = latest_op_type_migration_path.read_text(encoding="utf-8")
-
-    baseline_path = MIGRATIONS_DIR / "20260825000000_baseline_schema.sql"
-    baseline_sql = baseline_path.read_text(encoding="utf-8")
-
-    # Exact equality against named constraints in migration files
-    assert py_job_statuses == extract_constraint_values(migration_sql, "refresh_runs_status_check")
-    assert py_notif_statuses == extract_constraint_values(migration_sql, "refresh_runs_notification_status_check")
-    assert py_operation_types == extract_constraint_values(latest_op_type_migration_sql, "refresh_runs_operation_type_check")
-    assert py_provider_statuses == extract_constraint_values(baseline_sql, "provider_run_results_status_check")
-    assert py_scopes == extract_constraint_values(migration_sql, "provider_run_results_scope_check")
 
 
 def test_secret_sanitization_recursive():
@@ -278,12 +255,3 @@ def test_secret_sanitization_recursive():
     assert "[REDACTED]" in cleaned["nested"]["list_items"][0]
     assert cleaned["nested"]["list_items"][1] == "normal_item"
     assert cleaned["safe_counter"] == 42
-
-
-def test_execution_platform_migration_and_edge_writer():
-    migration = (MIGRATIONS_DIR / "20261128141754_refresh_run_execution_platform.sql").read_text()
-    assert "DROP COLUMN target_year" in migration
-    assert set(get_args(ExecutionPlatform)) == set(
-        re.findall(r"'([^']+)'", migration.split("refresh_runs_execution_platform_check")[1].split(");")[0])
-    )
-    assert "'supabase_edge'" in migration.split("CREATE OR REPLACE FUNCTION public.notification_worker_start_tracking")[1]

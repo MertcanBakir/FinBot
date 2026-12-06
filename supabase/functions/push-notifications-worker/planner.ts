@@ -390,8 +390,8 @@ export async function planNotifications(input: {
       snapshot.previous_date === priorDay &&
       snapshot.valuation_status === "success" &&
       snapshot.previous_status === "success" &&
-      snapshot.calculation_version === 2 &&
-      snapshot.previous_version === 2
+      (snapshot.calculation_version === 2 || snapshot.calculation_version === 3) &&
+      snapshot.previous_version === snapshot.calculation_version
     ) {
       const pnl = formatDecimalDifference(
         snapshot.absolute_pnl_base,

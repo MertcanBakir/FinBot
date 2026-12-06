@@ -8,7 +8,6 @@ INSERT INTO jobs.data_providers (
     ('BEA', 'U.S. Bureau of Economic Analysis', 'economic', true, 'https://www.bea.gov', true),
     ('BINANCE', 'Binance Public Market Data API', 'market', true, 'https://data-api.binance.vision', true),
     ('BLS', 'U.S. Bureau of Labor Statistics', 'economic', true, 'https://www.bls.gov', true),
-    ('CENSUS', 'U.S. Census Bureau Economic Indicators', 'economic', true, 'https://www.census.gov', true),
     ('FED', 'Federal Reserve FOMC Calendar', 'economic', true, 'https://www.federalreserve.gov', true),
     ('KAP', 'Kamuyu Aydınlatma Platformu', 'earnings', true, 'https://www.kap.org.tr', true),
     ('OFFICIAL_IR', 'Official Investor Relations', 'earnings', true, NULL, true),

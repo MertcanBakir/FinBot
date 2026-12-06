@@ -90,6 +90,13 @@ def test_daily_body_never_exposes_total_value():
     notice = plan(at(0), prefs(), [], [], row)[0]
     assert "+10.00 TRY" in notice.body
     assert "999999" not in notice.body and "Portföy değeri" not in notice.body
+    row["calculation_version"] = row["previous_version"] = 3
+    assert plan(at(0), prefs(), [], [], row)[0].kind == "daily_portfolio"
+    row["previous_version"] = 2
+    assert not any(n.kind == "daily_portfolio" for n in plan(at(0), prefs(), [], [], row))
+    row["previous_version"] = 3
+    row["valuation_status"] = "partial"
+    assert not any(n.kind == "daily_portfolio" for n in plan(at(0), prefs(), [], [], row))
 
 
 def test_macro_across_midnight_and_unknown_time():
