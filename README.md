@@ -305,22 +305,16 @@ python -m app.jobs.nasdaq_latest_prices_job --apply-db
 python -m app.jobs.portfolio_snapshots_job --apply-db --snapshot-date 2026-08-28
 ```
 
-Snapshot işleyişi: Supabase `lucrari-portfolio-chart-snapshots` görevi her saat `:55`'te
-o günün değerlemesini kaydeder. Hedeflenen gece 00:30 Türkiye saatindeki Lambda job'u,
-önceki gün içinde kaydedilmiş son değerlemeyi `private.resolve_daily_portfolio_snapshot`
-ile doğrular ve yeniden kullanır. Bu, tam gece yarısı kapanış fiyatı garantisi değil,
-`captured_at` anında alınmış portföy görüntüsüdür. GitHub gecikse veya tekrar çalışsa da
-geçmiş snapshot'ın nakdi, fiyatları, kuru ve kayıt zamanı değiştirilmez.
+Snapshot işleyişi: AWS Lambda her gün 00:30 Türkiye saatinde önceki güne ait
+raporu oluşturur. Portföy, fiyat ve kur verileri kayıt anındaki değerlerdir;
+00:00–00:30 arası değişiklikler rapora yansıyabilir. Gerçek kayıt zamanı
+`captured_at` alanındadır. İş güvenli tekrar çalıştırmada kaydı yeniden kullanır;
+eski günleri bugünkü verilerle doldurmaz. Saatlik otomatik snapshot görevi yoktur.
+Uygulamada grafik yenilenmesi güncel günün kaydını ayrıca yenileyebilir.
 
-İstenen günün kaydı yoksa job `partial` ve `missing_snapshot_count` uyarısı üretir;
-bugünkü verilerle geçmiş kayıt doldurmaz. Gerçek DB hataları `failed` olarak kalır.
-Bugünün tarihi açıkça verilirse mevcut güncel değerleme motoru kullanılmaya devam eder.
-Reused kayıtlar takip metriklerinde `unchanged_count` sayılır; veri yazımı olarak gösterilmez.
-
-Dağıtım sırası: önce `20261121000000_daily_snapshot_recorded_state.sql` migration'ını
-uygula, ardından Python job değişikliğini yayınla. Mevcut geçmiş veriler değişmez.
-Geri dönüşte önce önceki Python sürümüne dön, ardından yeni özel fonksiyonu kaldır;
-güncel değerleme fonksiyonu ve saatlik görev bu değişiklikten etkilenmez.
+Eksik veya eski fiyatlar duruma göre `partial` ya da `failed` üretir. Günlük
+mobil portföy bildirimi sürüm 3 için mobil uygulama güncellenene kadar bekletilir;
+job'un hata ve kısmi sonuç e-posta uyarıları devam eder.
 
 Yerel gerçek PostgreSQL kabul testi (geçici cluster, canlı bağlantı yok):
 
@@ -466,7 +460,7 @@ supabase migration list
 supabase db push
 ```
 
-`20260825000000_baseline_schema.sql`, mevcut şemanın başlangıç noktasıdır. Mevcut production ortamında baseline migration geçmişe `applied` olarak kaydedilmiştir; sonraki migration'lar `supabase db push` ile sırayla uygulanır.
+`20261204182623_consolidated_baseline.sql` güncel birleştirilmiş şemanın başlangıç noktasıdır. Sonraki migrationlar sırayla uygulanır.
 
 ### Referans verisi seed'i
 

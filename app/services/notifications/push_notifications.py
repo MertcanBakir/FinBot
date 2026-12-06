@@ -202,7 +202,8 @@ def plan(
             and portfolio["valuation_status"]
             == portfolio["previous_status"]
             == "success"
-            and portfolio["calculation_version"] == portfolio["previous_version"] == 2
+            and portfolio["calculation_version"] == portfolio["previous_version"]
+            and portfolio["calculation_version"] in (2, 3)
         ):
             if "previous_absolute_pnl" in portfolio:
                 pnl = Decimal(portfolio["absolute_pnl_base"]) - Decimal(

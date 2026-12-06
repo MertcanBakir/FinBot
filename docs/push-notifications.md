@@ -170,20 +170,11 @@ its notification preference is a separate task; it cannot currently send.
 
 ## Daily portfolio calculation
 
-After the daily portfolio snapshot job finishes, preparation reads yesterday's
-completed chart snapshot. The worker checks a completed AWS Lambda job run in
-`jobs.refresh_runs` with the matching snapshot date and successful or partial
-status. A partial job permits only portfolios with valid snapshots; failed,
-running and dry-run jobs never unlock the monetary notice.
-The production chart scheduler captures current-day snapshots every hour at :55.
-The current builder rejects historical dates, so the notification worker never
-calls it for yesterday. Existing financial jobs and SQL functions stay unchanged.
-Two consecutive same-currency, complete, calculation-version-2 snapshots are
-required. Missing/partial/stale valuation produces no monetary push; it is never
-replaced with zero or an estimated gain. First-day portfolios lacking
-a previous snapshot get no daily comparison. The worker retries preparation
-every five minutes from 00:30 until 02:00 Turkey time; a snapshot job that
-finishes after 02:00 does not send a late monetary notice.
+The daily portfolio Lambda creates the previous-day report at 00:30 Istanbul
+using prices, FX and portfolio state observed at capture time. The hourly chart
+scheduler has been removed. Until the mobile summary screen and notification
+worker are updated to support calculation version 3, version 3 daily portfolio
+pushes remain disabled. Existing job partial/failure email alerts are unchanged.
 
 ```text
 daily P&L = current absolute_pnl_base - previous absolute_pnl_base

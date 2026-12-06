@@ -124,6 +124,13 @@ test("planner keeps daily portfolio notice limited to profit and loss after 00:3
   assert.doesNotMatch(daily.body, /toplam|değer/i);
   assert.equal(daily.scheduled_at, "2026-11-19T21:30:00.000Z");
   assert.equal(daily.expires_at, "2026-11-19T23:00:00.000Z");
+  const args = { now, preferences: prefs(), earnings: [], allEarnings: [], watchlist: [], tomorrow: [], macro: [], earningsFresh: false, portfolioAvailable: true };
+  const v3 = await planNotifications({ ...args, snapshot: { ...snapshot, calculation_version: 3, previous_version: 3 } });
+  assert.equal(v3.some((notice) => notice.kind === "daily_portfolio"), true);
+  const mixed = await planNotifications({ ...args, snapshot: { ...snapshot, calculation_version: 3, previous_version: 2 } });
+  assert.equal(mixed.some((notice) => notice.kind === "daily_portfolio"), false);
+  const partial = await planNotifications({ ...args, snapshot: { ...snapshot, calculation_version: 3, previous_version: 3, valuation_status: "partial" } });
+  assert.equal(partial.some((notice) => notice.kind === "daily_portfolio"), false);
   for (const beforeOrAfter of ["2026-11-19T21:29:00.000Z", "2026-11-19T23:00:00.000Z"]) {
     const outside = await planNotifications({
       now: new Date(beforeOrAfter), preferences: prefs(), earnings: [], allEarnings: [],

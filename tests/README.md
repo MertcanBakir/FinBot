@@ -55,7 +55,7 @@ tests/integration/
 ```
 
 Bu testler RLS, RPC yetkileri, transaction atomikliği, FIFO, reversal,
-snapshot ve eşzamanlı satış davranışını gerçek PostgreSQL üzerinde doğrular.
+snapshot ve güncel portföy davranışını gerçek PostgreSQL üzerinde doğrular.
 
 Gereksinimler:
 
@@ -64,8 +64,8 @@ Gereksinimler:
 - PostgreSQL `psql` istemcisi
 - `psycopg` kurulmuş proje sanal ortamı
 
-Bütün migration'ları ve seed verisini sıfırdan uygulayıp yedi SQL dosyasını ve
-eşzamanlılık testini çalıştırmak için:
+Bütün migration'ları ve seed verisini sıfırdan uygulayıp güncel 12 SQL
+testini çalıştırmak için:
 
 ```bash
 ./scripts/test_db_integration.sh
@@ -82,9 +82,7 @@ kapatmaz. Koşucunun başlattığı ortamı incelemek için açık bırakmak ist
 Koşucu yalnız `localhost`, `127.0.0.1` veya `::1` PostgreSQL adreslerini kabul
 eder; production ve diğer uzak veritabanlarına karşı çalışmayı reddeder. SQL
 dosyaları sabit sırada ve ilk hatada duracak şekilde çalıştırılır. Her dosya
-transaction sonunda `ROLLBACK` yapar. Eşzamanlılık testi de başarılı veya
-başarısız olmasından bağımsız olarak yalnız kendi sabit fixture UUID'lerini
-temizler.
+transaction sonunda `ROLLBACK` yapar.
 
 ## GitHub Actions CI
 
@@ -94,8 +92,8 @@ her push'ta üç iş çalıştırır:
 - `Ruff`: etkin lint kurallarını kontrol eder.
 - `Python tests`: hızlı testleri branch coverage ile çalıştırır ve `%80`
   eşiğini uygular.
-- `Database integration`: migration ve seed verisini sıfırdan uygular; yedi
-  SQL testi ile eşzamanlılık kontrolünü gerçek PostgreSQL üzerinde çalıştırır.
+- `Database integration`: migration ve seed verisini sıfırdan uygular; güncel
+  SQL testlerini ve günlük snapshot resolver testini PostgreSQL üzerinde çalıştırır.
 
 Ruff ve hızlı Python testleri Python 3.11 üzerinde paralel çalışır. Veritabanı
 işi bu iki hızlı kapı geçtikten sonra başlar; böylece başarısız bir lint veya

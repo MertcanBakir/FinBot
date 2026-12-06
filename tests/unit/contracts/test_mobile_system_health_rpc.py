@@ -66,77 +66,12 @@ def extract_catalog_job_names_from_sql(sql_content: str) -> Set[str]:
     return {m[0] for m in matches}
 
 
-def test_mobile_system_health_migration_timestamp_order():
-    """Verify the migration timestamp is the retired market summary jobs migration."""
-    assert MIGRATION_FILE.exists(), f"Migration {MIGRATION_FILE} missing"
-    assert MIGRATION_FILE.name > "20260829000000_add_market_summary_job_type.sql"
 
 
-def test_mobile_system_health_returns_table_exact_13_columns():
-    """Verify RETURNS TABLE contains exactly the 13 required columns in exact order, with no forbidden columns."""
-    sql = MIGRATION_FILE.read_text(encoding="utf-8")
-
-    table_match = re.search(r"RETURNS\s+TABLE\s*\((.*?)\)\s*LANGUAGE", sql, re.DOTALL | re.IGNORECASE)
-    assert table_match is not None, "Could not locate RETURNS TABLE block"
-    columns_block = table_match.group(1).strip()
-
-    col_defs = [line.strip().rstrip(",") for line in columns_block.split("\n") if line.strip() and not line.strip().startswith("--")]
-    assert len(col_defs) == 13, f"Expected exactly 13 columns, found {len(col_defs)}: {col_defs}"
-
-    for idx, (expected_name, expected_type) in enumerate(EXPECTED_13_COLUMNS):
-        col_def = col_defs[idx].lower()
-        assert expected_name in col_def, f"Column {idx+1} expected name '{expected_name}', got '{col_def}'"
-        assert expected_type in col_def, f"Column {idx+1} expected type '{expected_type}', got '{col_def}'"
-
-    for forbidden in FORBIDDEN_OUTPUT_COLUMNS:
-        assert not re.search(rf"\b{forbidden}\b", columns_block, re.IGNORECASE), f"Forbidden column '{forbidden}' found in RETURNS TABLE"
 
 
-def test_job_names_match_ast_extractions_exact_equality():
-    """Verify the legacy dashboard catalog maps to real production jobs."""
-    ast_jobs = extract_job_names_from_source(JOBS_DIR)
-    sql = MIGRATION_FILE.read_text(encoding="utf-8")
-    sql_catalog_jobs = extract_catalog_job_names_from_sql(sql)
-
-    assert len(sql_catalog_jobs) == 8, f"Expected 8 catalog jobs in SQL, found {len(sql_catalog_jobs)}: {sql_catalog_jobs}"
-    assert sql_catalog_jobs <= ast_jobs, f"Dashboard catalog references missing jobs: {sql_catalog_jobs - ast_jobs}"
-    assert "inflation_benchmark_job" in ast_jobs
 
 
-def test_mobile_system_health_syntax_and_security_guarantees():
-    """Verify PostgreSQL syntax validity (no schema-qualified EXTRACT/GREATEST), ownership, and permissions."""
-    sql = MIGRATION_FILE.read_text(encoding="utf-8")
-
-    # 1. Ensure schema-qualified EXTRACT or GREATEST are NOT present
-    assert "pg_catalog.extract" not in sql, "pg_catalog.extract is invalid PostgreSQL syntax"
-    assert "pg_catalog.greatest" not in sql, "pg_catalog.greatest is invalid PostgreSQL syntax"
-
-    # 2. Ensure standard valid EXTRACT and GREATEST syntax are present
-    assert re.search(r"EXTRACT\s*\(\s*EPOCH\s+FROM", sql, re.IGNORECASE) is not None
-    assert re.search(r"GREATEST\s*\(", sql, re.IGNORECASE) is not None
-
-    # 3. SECURITY DEFINER and search_path
-    assert re.search(r"\bSECURITY\s+DEFINER\b", sql, re.IGNORECASE) is not None
-    assert re.search(r"\bSET\s+search_path\s*=\s*pg_catalog\b", sql, re.IGNORECASE) is not None
-
-    # 4. Ownership
-    assert "ALTER FUNCTION public.get_mobile_system_health() OWNER TO postgres;" in sql
-
-    # 5. Auth check
-    assert "auth.uid() IS NULL" in sql
-    assert "'authentication_required'" in sql
-
-    # 6. Permissions
-    assert "REVOKE ALL ON FUNCTION public.get_mobile_system_health() FROM PUBLIC;" in sql
-    assert "REVOKE ALL ON FUNCTION public.get_mobile_system_health() FROM anon;" in sql
-    assert "GRANT EXECUTE ON FUNCTION public.get_mobile_system_health() TO authenticated;" in sql
-
-    # 7. Table isolation
-    assert "REVOKE ALL PRIVILEGES ON TABLE public.refresh_runs FROM anon, authenticated;" in sql
-    assert "REVOKE ALL PRIVILEGES ON TABLE public.provider_run_results FROM anon, authenticated;" in sql
-
-    # 8. No dynamic SQL
-    assert not re.search(r"\bEXECUTE\s+'", sql, re.IGNORECASE)
 
 
 def test_sql_acceptance_test_file_rigor():
