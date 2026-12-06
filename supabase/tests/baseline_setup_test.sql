@@ -20,8 +20,11 @@ begin
  if not exists(select 1 from public.instruments where market='FX' and symbol='USDTRY' and currency='TRY' and is_active) then
    raise exception 'USDTRY instrument missing';
  end if;
- if not exists(select 1 from cron.job where jobname='lucrari-portfolio-chart-snapshots' and schedule='55 * * * *' and active) then
-   raise exception 'portfolio chart cron job missing';
+ if exists(select 1 from cron.job where jobname='lucrari-portfolio-chart-snapshots') then
+   raise exception 'hourly portfolio chart cron job still exists';
+ end if;
+ if to_regprocedure('private.build_daily_portfolio_snapshot(uuid,date)') is null then
+   raise exception 'daily portfolio snapshot builder missing';
  end if;
  if not exists(select 1 from cron.job where jobname='lucrari-diagnostics-weekly-cleanup' and schedule='0 0 * * 0' and active) then
    raise exception 'diagnostics cron job missing';
