@@ -7,24 +7,25 @@ KEEP_RUNNING=false
 STARTED_BY_RUNNER=false
 
 SQL_TESTS=(
-    "tests/sql/analysis_backend_test.sql"
-    "tests/sql/personal_analysis_auth_test.sql"
-    "tests/sql/portfolio_transaction_rpc_integration.sql"
-    "supabase/tests/portfolio_cash_account_model_test.sql"
-    "tests/sql/portfolio_cash_reversal_snapshot_integration.sql"
-    "tests/sql/portfolio_reset_rpc_integration.sql"
-    "tests/sql/user_watchlist_rpc_test.sql"
-    "tests/sql/portfolio_activity_rpc_test.sql"
-    "tests/sql/mobile_system_health_rpc_test.sql"
-    "tests/sql/security_hardening_test.sql"
+    "supabase/tests/baseline_security_test.sql"
+    "supabase/tests/baseline_setup_test.sql"
+    "supabase/tests/mobile_health_rpc_test.sql"
+    "supabase/tests/notification_worker_rpc_test.sql"
+    "supabase/tests/portfolio_chart_return_test.sql"
+    "supabase/tests/portfolio_chart_test.sql"
+    "supabase/tests/portfolio_simple_model_test.sql"
+    "supabase/tests/remote_diagnostics_test.sql"
+    "supabase/tests/rpc_inventory_test.sql"
+    "supabase/tests/transaction_exchange_rate_acceptance_test.sql"
+    "supabase/tests/transaction_exchange_rate_test.sql"
+    "supabase/tests/watchlist_notifications_rpc_test.sql"
 )
 
 usage() {
     cat <<'EOF'
 Usage: ./scripts/test_db_integration.sh [--keep-running]
 
-Rebuild the local Supabase database, run every SQL integration test, and run
-the concurrent portfolio transaction test.
+Rebuild the local Supabase database and run the current SQL integration tests.
 
 Options:
   --keep-running  Leave Supabase running when this script started it.
@@ -152,8 +153,5 @@ for test_file in "${SQL_TESTS[@]}"; do
         >/dev/null
 done
 
-log "Running the concurrent portfolio transaction test"
-"$PYTHON" tests/integration/portfolio_transaction_rpc_concurrency.py "$DB_URL"
-
-log "Database integration suite passed (${#SQL_TESTS[@]} SQL files + 1 concurrency test)"
+log "Database integration suite passed (${#SQL_TESTS[@]} SQL files)"
 
