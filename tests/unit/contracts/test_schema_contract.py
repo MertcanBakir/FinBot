@@ -1,20 +1,13 @@
 import re
 from datetime import datetime, timezone
-from typing import get_args
 from unittest.mock import MagicMock
 from uuid import uuid4
 
 from app.models.job_tracking import (
-    ExecutionPlatform,
     JobRunContext,
     JobRunOutcome,
     JobRunSpecification,
-    JobStatus,
-    NotificationStatus,
-    OperationType,
     ProviderRunOutcome,
-    ProviderScope,
-    ProviderTerminalStatus,
 )
 from app.repositories.job_tracking_repository import (
     JobTrackingRepository,

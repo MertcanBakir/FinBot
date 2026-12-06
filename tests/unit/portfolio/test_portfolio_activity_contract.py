@@ -1,4 +1,3 @@
-import re
 
 from tests.conftest import REPO_ROOT
 
