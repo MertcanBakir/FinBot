@@ -14,6 +14,8 @@ import pytest
 
 from tests.conftest import REPO_ROOT
 
+CONNECT = psycopg.connect
+
 pytestmark = pytest.mark.skipif(os.environ.get('RUN_SNAPSHOT_POSTGRES') != '1', reason='Opt-in local PostgreSQL')
 
 
@@ -28,7 +30,7 @@ def cluster(tmp_path_factory):
     subprocess.run([str(binaries / 'pg_ctl'), '-D', str(root / 'db'), '-l', str(root / 'log'), '-o', f"-h 127.0.0.1 -p {port} -c unix_socket_directories=''", '-w', 'start'], check=True, capture_output=True)
     config = dict(host='127.0.0.1', port=port, user='postgres', dbname='postgres')
     try:
-        with psycopg.connect(**config, autocommit=True) as conn:
+        with CONNECT(**config, autocommit=True) as conn:
             conn.execute('''
                 CREATE SCHEMA private;
                 CREATE TABLE public.portfolios(id uuid PRIMARY KEY, archived_at timestamptz);
@@ -61,7 +63,7 @@ def cluster(tmp_path_factory):
 
 @pytest.fixture
 def db(cluster):
-    with psycopg.connect(**cluster) as conn:
+    with CONNECT(**cluster) as conn:
         portfolio = uuid4()
         conn.execute('INSERT INTO public.portfolios(id) VALUES (%s)', (portfolio,))
         today = conn.execute("SELECT (now() AT TIME ZONE 'Europe/Istanbul')::date").fetchone()[0]
