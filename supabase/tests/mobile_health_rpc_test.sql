@@ -5,7 +5,7 @@ select set_config('request.jwt.claim.sub','f6666666-6666-4666-8666-666666666666'
 set local role authenticated;
 do $$
 begin
- if (select count(*) from public.get_mobile_system_health()) <> 8 then
+ if (select count(*) from public.get_mobile_system_health()) <> 12 or not exists (select from public.get_mobile_system_health() where job_code='MEMORY_EVALUATION' and sort_order=12 and category='analysis') then
    raise exception 'health job catalog changed unexpectedly';
  end if;
  if not exists(select 1 from public.get_mobile_system_health() where job_code='USDTRY_PRICE' and checked_at is not null) then

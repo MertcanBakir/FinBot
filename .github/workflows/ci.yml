@@ -144,3 +144,10 @@ jobs:
           TEST_PG_BIN="$(pg_config --bindir)" RUN_SNAPSHOT_POSTGRES=1 \
             python -m pytest --allow-hosts=127.0.0.1 -q tests/integration/test_daily_snapshot_postgres.py
 
+
+      - name: Verify memory evaluation with PostgreSQL
+        run: |
+          set -o pipefail
+          TEST_PG_BIN="$(pg_config --bindir)" RUN_MEMORY_POSTGRES=1 \
+            python -m pytest --allow-hosts=127.0.0.1 -q tests/integration/test_memory_evaluation_postgres.py -o addopts="--strict-markers" --junitxml=/tmp/memory-postgres-results.xml
+          python -c "import sys,xml.etree.ElementTree as ET; r=ET.parse('/tmp/memory-postgres-results.xml').getroot(); suites=list(r.iter('testsuite')); sys.exit(1 if not suites or sum(int(s.get('tests', 0)) for s in suites)==0 or any(int(s.get('skipped', 0)) for s in suites) else 0)"

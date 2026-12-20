@@ -15,6 +15,7 @@ REQUIREMENTS = {
     "fx": "fx.txt",
     "tefas": "tefas.txt",
     "portfolio-snapshots": "portfolio-snapshots.txt",
+    "memory-evaluation": "memory-evaluation.txt",
 }
 
 
