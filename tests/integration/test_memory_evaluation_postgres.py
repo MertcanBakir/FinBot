@@ -50,6 +50,8 @@ def database(cluster):  # noqa: F811
             conn.execute(migration("central_memory"), prepare=False)
             conn.execute(migration("memory_evaluation"), prepare=False)
             conn.execute(migration("memory_evaluation_due_index"), prepare=False)
+        for _ in range(2):
+            conn.execute(migration("memory_evaluator_rls"), prepare=False)
         assert conn.execute(
             "select not has_table_privilege('authenticated','analysis_backend.trader_evaluations','UPDATE')"
         ).fetchone()[0]
@@ -255,3 +257,31 @@ def test_mobile_role_cannot_write_memory(database):
                 conn.transaction(),
             ):
                 conn.execute("UPDATE analysis_backend.memory SET status='FAILED'")
+
+
+def test_completed_rows_are_not_mutable_by_evaluator(database):
+    with CONNECT(**database, autocommit=True) as conn:
+        aid = insert(conn, "cli")
+        repo = Repository(conn)
+        row = next(repo.batches(datetime.now(UTC), aid, False))[0]
+        token, _ = repo.claim(row, datetime.now(UTC), False)
+        repo.finish(row, token, {"outcome": {}}, {"evaluation_result": "NO_TRADE"})
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE finbot_memory_evaluator")
+            result = conn.execute(
+                "UPDATE analysis_backend.memory SET evaluation_summary='changed' WHERE analysis_id=%s",
+                (aid,),
+            )
+            assert result.rowcount == 0
+            result = conn.execute(
+                "UPDATE analysis_backend.trader_evaluations SET evaluation_result='FAILURE' WHERE analysis_id=%s",
+                (aid,),
+            )
+            assert result.rowcount == 0
+        assert (
+            conn.execute(
+                "SELECT evaluation_result FROM analysis_backend.trader_evaluations WHERE analysis_id=%s",
+                (aid,),
+            ).fetchone()[0]
+            == "NO_TRADE"
+        )
