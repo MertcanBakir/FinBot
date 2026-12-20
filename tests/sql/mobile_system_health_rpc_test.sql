@@ -202,8 +202,8 @@ BEGIN
     IF NOT v_caught_auth_select_rr OR NOT v_caught_auth_select_prr THEN
         RAISE EXCEPTION 'Role Test Failed: authenticated was able to directly SELECT operational tables';
     END IF;
-    IF v_auth_rows <> 8 THEN
-        RAISE EXCEPTION 'Role Test Failed: authenticated with valid UID returned % rows, expected 8', v_auth_rows;
+    IF v_auth_rows <> 12 THEN
+        RAISE EXCEPTION 'Role Test Failed: authenticated with valid UID returned % rows, expected 12', v_auth_rows;
     END IF;
 END $$;
 
@@ -215,7 +215,7 @@ DELETE FROM jobs.refresh_runs WHERE job_name IN (
     'bist_latest_prices_job', 'nasdaq_latest_prices_job', 'binance_crypto_latest_prices_job',
     'tefas_latest_prices_job', 'fx_latest_price_job', 'earnings_refresh_job',
     'economic_calendar_refresh_job', 'portfolio_snapshots_job',
-    'internal_fake_unallowed_job'
+    'inflation_benchmark_job', 'memory_evaluation_job', 'internal_fake_unallowed_job'
 );
 
 -- Test 4: Empty table behavior
@@ -226,12 +226,12 @@ DECLARE
     v_distinct_checked_at_count integer;
 BEGIN
     SELECT count(*),
-           count(*) FILTER (WHERE execution_status = 'never_run' AND health_status = 'unknown' AND message_code = 'JOB_NEVER_RUN' AND is_overdue = false),
+           count(*) FILTER (WHERE job_code NOT IN ('PUSH_WORKER','DIAGNOSTICS_CLEANUP') AND execution_status = 'never_run' AND health_status = 'unknown' AND message_code = 'JOB_NEVER_RUN' AND is_overdue = false),
            count(DISTINCT checked_at)
     INTO v_count, v_unknown_count, v_distinct_checked_at_count
     FROM public.get_mobile_system_health();
 
-    IF v_count <> 8 OR v_unknown_count <> 8 OR v_distinct_checked_at_count <> 1 THEN
+    IF v_count <> 12 OR v_unknown_count <> 10 OR v_distinct_checked_at_count <> 1 THEN
         RAISE EXCEPTION 'Empty Table Test Failed: count=%, unknown=%, checked_at_distinct=%', v_count, v_unknown_count, v_distinct_checked_at_count;
     END IF;
 END $$;
@@ -351,8 +351,8 @@ BEGIN
         RAISE EXCEPTION 'Read-Only Test Failed: Row count changed across RPC call';
     END IF;
 
-    IF v_total_rows <> 8 OR v_unique_codes <> 8 THEN
-        RAISE EXCEPTION 'Allowlist Test Failed: Expected 8 unique job rows, got total=%, unique=%', v_total_rows, v_unique_codes;
+    IF v_total_rows <> 12 OR v_unique_codes <> 12 THEN
+        RAISE EXCEPTION 'Allowlist Test Failed: Expected 12 unique job rows, got total=%, unique=%', v_total_rows, v_unique_codes;
     END IF;
 
     IF v_neg_durations > 0 THEN

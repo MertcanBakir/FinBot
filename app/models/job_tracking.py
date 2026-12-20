@@ -51,6 +51,7 @@ OperationType = Literal[
     "prices_sync",
     "calendar_refresh",
     "portfolio_snapshot",
+    "memory_evaluation",
     "notification_dispatch",
 ]
 
