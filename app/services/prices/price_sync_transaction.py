@@ -1,4 +1,4 @@
-"""Transactional apply path shared by fixed-catalog price jobs."""
+"""Transactional price updates shared by BIST, NASDAQ and crypto jobs."""
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass

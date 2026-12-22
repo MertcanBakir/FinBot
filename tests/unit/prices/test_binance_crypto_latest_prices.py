@@ -1,3 +1,4 @@
+import json
 import logging
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -31,7 +32,7 @@ from app.services.prices.crypto_prices_service import (
 )
 
 
-def _make_sample_instruments(count: int = 100, active_count: int = 100) -> List[CryptoDbInstrument]:
+def _make_sample_instruments(count: int, active_count: int | None = None) -> List[CryptoDbInstrument]:
     """Helper to generate a valid list of CryptoDbInstrument objects."""
     instruments: List[CryptoDbInstrument] = []
     for i in range(count):
@@ -42,7 +43,7 @@ def _make_sample_instruments(count: int = 100, active_count: int = 100) -> List[
                 symbol=sym,
                 company_name=f"Crypto {sym}",
                 currency="USD",
-                is_active=(i < active_count),
+                is_active=(active_count is None or i < active_count),
             )
         )
     return instruments
@@ -53,27 +54,12 @@ def _make_sample_instruments(count: int = 100, active_count: int = 100) -> List[
 # ---------------------------------------------------------------------------
 
 
-def test_catalog_validation_requires_100_instruments():
-    # 100 instruments -> Valid
-    insts_100 = _make_sample_instruments(100)
-    is_valid, errors = validate_crypto_catalog(insts_100)
-    assert is_valid is True
-    assert len(errors) == 0
-
-    # 99 instruments -> Invalid
-    insts_99 = _make_sample_instruments(99)
-    is_valid, errors = validate_crypto_catalog(insts_99)
-    assert is_valid is False
-    assert any("Catalog count mismatch" in e for e in errors)
-
-    # 101 instruments -> Invalid
-    insts_101 = _make_sample_instruments(101)
-    is_valid, errors = validate_crypto_catalog(insts_101)
-    assert is_valid is False
-    assert any("Catalog count mismatch" in e for e in errors)
+@pytest.mark.parametrize("count", [1, 99, 100, 101, 125])
+def test_catalog_validation_supports_dynamic_counts(count):
+    assert validate_crypto_catalog(_make_sample_instruments(count)) == (True, [])
 
 
-def test_catalog_validation_rejects_duplicates_and_empty():
+def test_catalog_validation_rejects_duplicates():
     insts = _make_sample_instruments(100)
     # Duplicate ID
     insts[1] = insts[1].model_copy(update={"id": insts[0].id})
@@ -87,12 +73,6 @@ def test_catalog_validation_rejects_duplicates_and_empty():
     is_valid, errors = validate_crypto_catalog(insts)
     assert is_valid is False
     assert any("Duplicate symbol" in e for e in errors)
-
-    # No active instruments
-    insts_inactive = _make_sample_instruments(100, active_count=0)
-    is_valid, errors = validate_crypto_catalog(insts_inactive)
-    assert is_valid is False
-    assert any("No active CRYPTO" in e for e in errors)
 
 
 def test_catalog_validation_rejects_non_usd_currency():
@@ -151,7 +131,7 @@ def test_provider_formats_symbols_with_compact_json_and_symbol_status_trading():
     assert "Authorization" not in headers
 
 
-def test_provider_single_batch_100_symbols():
+def test_provider_sends_all_requested_pairs_above_100():
     mock_client = MagicMock()
     mock_resp = MagicMock()
     mock_resp.status_code = 200
@@ -159,13 +139,12 @@ def test_provider_single_batch_100_symbols():
     mock_client.get.return_value = mock_resp
 
     provider = BinancePriceProvider(client=mock_client)
-    pairs = [f"COIN{i:03d}USDT" for i in range(100)]
+    pairs = [f"COIN{i:03d}USDT" for i in range(101)]
     provider.fetch_24hr_tickers(pairs)
 
     mock_client.get.assert_called_once()
     called_params = mock_client.get.call_args.kwargs["params"]
-    assert "COIN000USDT" in called_params["symbols"]
-    assert "COIN099USDT" in called_params["symbols"]
+    assert json.loads(called_params["symbols"]) == pairs
 
 
 def test_provider_handles_errors_and_masks_secrets(caplog):
@@ -507,16 +486,42 @@ def test_mark_stale_prices_skips_instruments_without_existing_row():
 
 
 @pytest.mark.parametrize(
-    "active_count, matched_count, expected_status",
+    "count, expected_error",
+    [(0, "Catalog is empty"), (3, "No active CRYPTO")],
+)
+def test_job_rejects_catalog_without_active_instruments_before_fetch_or_write(count, expected_error):
+    instruments = _make_sample_instruments(count, active_count=0)
+    provider = MagicMock(spec=BinancePriceProvider)
+    with (
+        patch.object(CryptoLatestPricesRepository, "get_all_crypto_instruments", return_value=instruments),
+        patch.object(CryptoLatestPricesRepository, "upsert_prices") as upsert,
+        patch.object(CryptoLatestPricesRepository, "mark_stale_prices") as mark_stale,
+    ):
+        result = run_job(["--apply-db", "--no-email"], provider=provider, db_connection_factory=MagicMock())
+
+    assert result.status == "failed"
+    assert expected_error in (result.error or "")
+    assert result.requested_active_count == 0
+    provider.fetch_24hr_tickers.assert_not_called()
+    upsert.assert_not_called()
+    mark_stale.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "total_count, active_count, matched_count, expected_status",
     [
-        (100, 100, "success"),
-        (100, 80, "partial"),
-        (100, 79, "failed"),
-        (100, 0, "failed"),
+        (99, 98, 98, "success"),
+        (101, 101, 101, "success"),
+        (7, 5, 4, "partial"),
+        (7, 5, 3, "failed"),
+        (100, 100, 100, "success"),
+        (100, 100, 80, "partial"),
+        (100, 100, 79, "failed"),
+        (100, 100, 0, "failed"),
     ],
 )
-def test_completeness_boundary_conditions(active_count, matched_count, expected_status):
-    insts = _make_sample_instruments(100, active_count=active_count)
+def test_completeness_boundary_conditions(total_count, active_count, matched_count, expected_status):
+    insts = _make_sample_instruments(total_count, active_count=active_count)
     mock_provider = MagicMock()
 
     t_now = int(datetime(2026, 8, 21, 12, 0, tzinfo=timezone.utc).timestamp() * 1000)
@@ -543,6 +548,10 @@ def test_completeness_boundary_conditions(active_count, matched_count, expected_
         assert res.status == expected_status
         assert res.matched_count == matched_count
         assert res.requested_active_count == active_count
+        assert res.missing_count == active_count - matched_count
+        mock_provider.fetch_24hr_tickers.assert_called_once_with(
+            [f"COIN{i:03d}USDT" for i in range(active_count)]
+        )
 
 
 def test_response_with_100_matched_plus_duplicate_becomes_partial():
@@ -670,8 +679,10 @@ def test_dry_run_db_read_error_fails_closed_safely():
         mock_email.send_email.assert_not_called()
 
 
-def test_apply_db_success_sends_no_email():
-    insts = _make_sample_instruments(100)
+def test_apply_db_syncs_only_active_instruments_above_100_and_sends_no_email():
+    insts = _make_sample_instruments(103, active_count=101)
+    inactive_ids = [i.id for i in insts[101:]]
+    stored = {uid: {"is_stale": False, "stale_reason": None} for uid in inactive_ids}
     mock_provider = MagicMock()
     t_now = int(datetime(2026, 8, 21, 12, 0, tzinfo=timezone.utc).timestamp() * 1000)
     mock_provider.fetch_24hr_tickers.return_value = [
@@ -681,7 +692,7 @@ def test_apply_db_success_sends_no_email():
             "openPrice": "95.0",
             "closeTime": t_now,
         }
-        for inst in insts
+        for inst in insts if inst.is_active
     ]
 
     mock_email = MagicMock()
@@ -691,15 +702,22 @@ def test_apply_db_success_sends_no_email():
 
     with patch("app.jobs.binance_crypto_latest_prices_job.get_db_connection", return_value=mock_conn_ctx), \
          patch.object(CryptoLatestPricesRepository, "get_all_crypto_instruments", return_value=insts), \
-         patch.object(CryptoLatestPricesRepository, "get_stored_latest_prices", return_value={}), \
-         patch.object(CryptoLatestPricesRepository, "upsert_prices", return_value=(100, 0, 0)) as mock_upsert:
+         patch.object(CryptoLatestPricesRepository, "get_stored_latest_prices", return_value=stored), \
+         patch.object(CryptoLatestPricesRepository, "upsert_prices", return_value=(101, 0, 0)) as mock_upsert, \
+         patch.object(CryptoLatestPricesRepository, "mark_stale_prices", return_value=2) as mock_stale:
 
         res = run_job(["--apply-db"], provider=mock_provider, email_service=mock_email)
 
         assert res.status == "success"
         assert res.dry_run is False
         assert res.email_status is None
+        assert res.requested_active_count == res.matched_count == 101
+        assert res.instrument_inactive_stale_count == 2
         mock_upsert.assert_called_once()
+        assert {item.instrument_id for item in mock_upsert.call_args.args[1]} == {i.id for i in insts[:101]}
+        mock_stale.assert_called_once_with(
+            mock_conn, inactive_ids, reason="instrument_inactive", stored_map=stored
+        )
         mock_email.send_email.assert_not_called()
 
 
@@ -782,11 +800,19 @@ def test_apply_db_fails_closed_below_80_percent_and_sends_error_email():
         assert "Güncelleme başarısız" in call_args["subject"]
 
 
-def test_apply_db_fails_closed_on_catalog_drift_with_symbol_change():
-    insts_before = _make_sample_instruments(100)
-    # Same UUIDs, but 1 symbol modified
-    insts_after = [i.model_copy() for i in insts_before]
-    insts_after[0] = insts_after[0].model_copy(update={"symbol": "DRIFTED_COIN"})
+@pytest.mark.parametrize(
+    "change, expected_error",
+    [("rename", "catalog drifted"), ("remove", "catalog drifted"), ("empty", "Catalog is empty")],
+)
+def test_apply_db_fails_closed_on_catalog_change(change, expected_error):
+    insts_before = _make_sample_instruments(3)
+    if change == "rename":
+        insts_after = insts_before.copy()
+        insts_after[0] = insts_after[0].model_copy(update={"symbol": "DRIFTED_COIN"})
+    elif change == "remove":
+        insts_after = insts_before[:-1]
+    else:
+        insts_after = []
 
     mock_provider = MagicMock()
     t_now = int(datetime(2026, 8, 21, 12, 0, tzinfo=timezone.utc).timestamp() * 1000)
@@ -814,7 +840,7 @@ def test_apply_db_fails_closed_on_catalog_drift_with_symbol_change():
         res = run_job(["--apply-db"], provider=mock_provider, email_service=mock_email)
 
         assert res.status == "failed"
-        assert "Safety check failed" in (res.error or "")
+        assert expected_error in (res.error or "")
         mock_upsert.assert_not_called()
         mock_stale.assert_not_called()
         mock_email.send_email.assert_called_once()
@@ -889,8 +915,8 @@ def test_sanitize_error_message_masks_secrets():
     exc2 = TimeoutError("HTTP request timed out connecting to https://data-api.binance.vision")
     assert sanitize_error_message(exc2) == "Veritabanı veya servis erişim hatası."
 
-    exc3 = ValueError("Catalog count mismatch: expected 100 instruments, found 90")
-    assert sanitize_error_message(exc3) == "Catalog count mismatch: expected 100 instruments, found 90"
+    exc3 = ValueError("Catalog validation failed: Catalog is empty: 0 instruments found")
+    assert sanitize_error_message(exc3) == str(exc3)
 
 
 def test_smtp_exception_handling_masks_secrets(caplog):

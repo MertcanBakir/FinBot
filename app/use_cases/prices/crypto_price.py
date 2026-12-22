@@ -64,7 +64,7 @@ def execute_crypto_price_refresh(
         )
 
     # 2. Validate crypto catalog integrity
-    is_cat_valid, cat_errors = validate_crypto_catalog(all_instruments, expected_total_count=100)
+    is_cat_valid, cat_errors = validate_crypto_catalog(all_instruments)
     if not is_cat_valid:
         finished_at = datetime.now(timezone.utc)
         duration = (finished_at - started_at).total_seconds()
@@ -75,7 +75,7 @@ def execute_crypto_price_refresh(
             started_at=started_at.isoformat(),
             finished_at=finished_at.isoformat(),
             duration_seconds=duration,
-            requested_active_count=len(all_instruments),
+            requested_active_count=sum(1 for inst in all_instruments if inst.is_active),
             warnings=cat_errors,
             error=err_msg,
             dry_run=is_dry_run,
@@ -292,9 +292,7 @@ def execute_crypto_price_refresh(
             connection_factory=connection_factory,
             catalog_name="crypto",
             catalog_reader=CryptoLatestPricesRepository.get_all_crypto_instruments,
-            catalog_validator=lambda instruments: validate_crypto_catalog(
-                instruments, expected_total_count=100
-            ),
+            catalog_validator=validate_crypto_catalog,
             catalog_fingerprint=compute_crypto_catalog_fingerprint,
             expected_fingerprint=initial_fingerprint,
             stored_price_reader=lambda conn, _instruments: CryptoLatestPricesRepository.get_stored_latest_prices(

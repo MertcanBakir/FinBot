@@ -41,7 +41,7 @@ def sanitize_error_message(exc: Exception) -> str:
     if isinstance(exc, (ValueError, RuntimeError)):
         if "Safety check failed" in msg:
             return msg
-        if "Catalog count mismatch" in msg or "Catalog validation failed" in msg:
+        if "Catalog validation failed" in msg:
             return msg
         if "No active CRYPTO" in msg or "No valid matched prices" in msg:
             return msg

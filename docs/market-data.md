@@ -12,7 +12,9 @@
 | TEFAS | TEFAS ve `pytefas` | Fon fiyatları, TRY |
 | FX | Yahoo Finance `TRY=X` | USD/TRY |
 
-Fiyat ve katalog doğrulaması başarısız olduğunda job'ın kendi güvenlik kontrolleri geçerli satırları korur. Eksik fiyatlar `is_stale` ve gerekçe ile işaretlenebilir. Pasif enstrümanlar için `instrument_inactive` kullanılabilir. BIST, NASDAQ ve kripto doğrulama kuralları ve tamlık eşikleri kendi servislerinde tanımlıdır. Kripto servisinin katalog sözleşmesi varsayılan olarak 100 kayıt ve %80 tamlık eşiği kullanır. Bu sayıları diğer job'lara genellemeyin.
+BIST, NASDAQ ve kripto fiyat job'ları katalogdaki enstrüman sayısına göre çalışır. Her katalogda en az bir aktif enstrüman bulunmalıdır. Job yalnızca aktif enstrümanlar için fiyat ister. Katalog boşsa, doğrulamadan geçmezse veya fiyatlar alınırken değişirse job fiyatları yazmadan durur.
+
+Bu üç job, geçerli fiyatı bulunan aktif enstrümanların oranı %80'in altındaysa fiyatları güncellemez. Oran en az %80 ise eksik fiyatlar `price_not_published`, pasif enstrümanların mevcut fiyatları `instrument_inactive` gerekçesiyle `is_stale` olarak işaretlenebilir.
 
 ## Günlük kıyaslama serileri
 
