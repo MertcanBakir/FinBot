@@ -37,12 +37,11 @@ def compute_crypto_catalog_fingerprint(instruments: Sequence[CryptoDbInstrument]
 
 def validate_crypto_catalog(
     instruments: Sequence[CryptoDbInstrument],
-    expected_total_count: int = 100,
 ) -> Tuple[bool, List[str]]:
     """Validate crypto instruments catalog read from public.instruments.
 
     Enforces:
-    - Exactly expected_total_count (100) records present.
+    - Non-empty catalog.
     - All IDs unique.
     - All symbols unique.
     - All source pairs unique, non-empty, and end with 'USDT'.
@@ -52,13 +51,10 @@ def validate_crypto_catalog(
     Returns:
         (is_valid, validation_errors)
     """
+    if not instruments:
+        return False, ["Catalog is empty: 0 instruments found"]
+
     errors: List[str] = []
-
-    if len(instruments) != expected_total_count:
-        errors.append(
-            f"Catalog count mismatch: expected {expected_total_count} instruments, found {len(instruments)}"
-        )
-
     seen_ids: Set[UUID] = set()
     seen_symbols: Set[str] = set()
     seen_pairs: Set[str] = set()
